@@ -13,7 +13,7 @@ from app.domains.identity.routers.dependencies import (
 )
 from app.domains.offline.models.offline_package import OfflinePackageStatus
 from app.domains.offline.routers.dependencies import get_offline_service
-from app.domains.offline.schemas.offline_package import OfflinePackagePage
+from app.domains.offline.schemas.offline_package import OfflinePackageAdminPage, OfflinePackagePage
 from app.domains.offline.services.offline import (
     OfflinePackageNotFound, OfflinePackagePreparationError, OfflineRebuildPlan,
 )
@@ -48,7 +48,7 @@ def setup():
         items=[package()], total=1, offset=0, limit=10,
     )
     service.get_published_package.return_value = package()
-    service.list_admin_packages.return_value = OfflinePackagePage(
+    service.list_admin_packages.return_value = OfflinePackageAdminPage(
         items=[package(published=False)], total=1, offset=0, limit=20,
     )
     service.get_admin_package.return_value = package(published=False)
@@ -190,3 +190,12 @@ def test_admin_permission_denied(setup):
     ).status_code == 403
     # Public endpoints remain accessible regardless of admin permission.
     assert client.get("/api/v1/offline/packages").status_code == 200
+
+
+def test_admin_category_filter_is_forwarded(setup):
+    client, _, service, _ = setup
+    response = client.get("/api/v1/admin/offline/packages?category_id=cat-food&offset=0&limit=10")
+    assert response.status_code == 200
+    assert response.json()["items"][0]["included_category_ids"] == []
+    service.list_admin_packages.assert_called_once_with(offset=0, limit=10, category_id="cat-food")
+    assert client.get("/api/v1/admin/offline/packages?category_id=").status_code == 422

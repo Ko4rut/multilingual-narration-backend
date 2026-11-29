@@ -20,7 +20,9 @@ from app.domains.offline.schemas.offline_api import (
     OfflinePackagePreparationRead, OfflinePackagePrepareRequest,
     OfflineRebuildPreviewRead, OfflineRebuildPreviewRequest,
 )
-from app.domains.offline.schemas.offline_package import OfflinePackagePage, OfflinePackageRead
+from app.domains.offline.schemas.offline_package import (
+    OfflinePackageAdminPage, OfflinePackageAdminRead, OfflinePackagePage, OfflinePackageRead,
+)
 from app.domains.offline.schemas.offline_package_item import OfflinePackageItemRead
 from app.domains.offline.services.offline import (
     OfflinePackageNotFound, OfflinePackagePreparationError, OfflinePackageService,
@@ -80,18 +82,19 @@ def get_published_package(package_id: PackageId, service: OfflineService):
         return service.get_published_package(package_id)
 
 
-@admin_router.get("", response_model=OfflinePackagePage,
+@admin_router.get("", response_model=OfflinePackageAdminPage,
                   summary="Admin: list all offline packages",
                   tags=["Offline Package"])
 def list_admin_packages(
     identity: ReadAccess, service: OfflineService,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    category_id: Annotated[str | None, Query(min_length=1, max_length=50)] = None,
 ):
-    return service.list_admin_packages(offset=offset, limit=limit)
+    return service.list_admin_packages(offset=offset, limit=limit, category_id=category_id)
 
 
-@admin_router.get("/{package_id}", response_model=OfflinePackageRead,
+@admin_router.get("/{package_id}", response_model=OfflinePackageAdminRead,
                   summary="Admin: get offline package details",
                   tags=["Offline Package"])
 def get_admin_package(package_id: PackageId, identity: ReadAccess, service: OfflineService):
