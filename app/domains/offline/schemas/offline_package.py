@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.domains.offline.models.offline_package import OfflinePackageStatus
 
@@ -32,3 +32,11 @@ class OfflinePackagePage(BaseModel):
     total: int
     offset: int
     limit: int
+
+
+class OfflinePackageAdminRead(OfflinePackageRead):
+    included_category_ids: list[str] = Field(default_factory=list)
+
+
+class OfflinePackageAdminPage(OfflinePackagePage):
+    items: list[OfflinePackageAdminRead]

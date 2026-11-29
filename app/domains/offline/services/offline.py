@@ -16,7 +16,9 @@ from app.domains.offline.models.offline_package import OfflinePackage, OfflinePa
 from app.domains.offline.models.offline_package_item import OfflinePackageItem
 from app.domains.offline.repositories.offline_package import OfflinePackageRepository
 from app.domains.offline.repositories.offline_package_item import OfflinePackageItemRepository
-from app.domains.offline.schemas.offline_package import OfflinePackagePage
+from app.domains.offline.schemas.offline_package import (
+    OfflinePackageAdminPage, OfflinePackageAdminRead, OfflinePackagePage,
+)
 from app.domains.offline.storage.manifest import FileSystemManifestStorage
 from app.domains.offline.utils.offline import make_package_key
 from app.domains.offline.utils.manifest import manifest_bytes
@@ -68,6 +70,8 @@ class OfflinePackageService:
         rollback (concurrent creation of the same canonical package key).
         No updates to existing PUBLISHED packages are made in this phase.
         """
+        if category_id is not None:
+            raise OfflinePackagePreparationError("New packages are scoped by region and language only")
         with self.session.begin():
             region = self.session.get(Region, region_id)
             language = self.session.get(Language, language_id)
@@ -317,19 +321,31 @@ class OfflinePackageService:
             raise OfflinePackageNotFound("Offline package not found")
         return package
 
-    def list_admin_packages(self, *, offset: int = 0, limit: int = 20) -> OfflinePackagePage:
-        items = self.packages.get_all(offset=offset, limit=limit)
-        total = self.packages.get_count()
-        return OfflinePackagePage(
-            items=items, total=total, offset=offset, limit=limit,
+    def list_admin_packages(
+        self, *, offset: int = 0, limit: int = 20, category_id: str | None = None,
+    ) -> OfflinePackageAdminPage:
+        items = self.packages.get_all(offset=offset, limit=limit, included_category_id=category_id)
+        total = self.packages.get_count(included_category_id=category_id)
+        categories = self.packages.get_included_category_ids([item.id for item in items])
+        return OfflinePackageAdminPage(
+            items=[OfflinePackageAdminRead.model_validate(item).model_copy(
+                update={"included_category_ids": categories[item.id]}
+            ) for item in items], total=total, offset=offset, limit=limit,
         )
 
-    def get_admin_package(self, package_id: str) -> OfflinePackage:
+    def _require_admin_package(self, package_id: str) -> OfflinePackage:
         package = self.packages.get_by_id(package_id)
         if package is None:
             raise OfflinePackageNotFound("Offline package not found")
         return package
 
+    def get_admin_package(self, package_id: str) -> OfflinePackageAdminRead:
+        package = self._require_admin_package(package_id)
+        categories = self.packages.get_included_category_ids([package_id])
+        return OfflinePackageAdminRead.model_validate(package).model_copy(
+            update={"included_category_ids": categories[package_id]}
+        )
+
     def get_admin_package_items(self, package_id: str) -> list[OfflinePackageItem]:
-        self.get_admin_package(package_id)
+        self._require_admin_package(package_id)
         return self.items.list_by_package(package_id)
