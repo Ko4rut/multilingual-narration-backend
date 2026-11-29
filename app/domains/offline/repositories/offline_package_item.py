@@ -24,6 +24,11 @@ class OfflinePackageItemRepository:
         self.session = session
 
     def list_by_package(self, package_id: str) -> list[OfflinePackageItem]:
+        """Lấy danh sách các item thuộc một Offline Package theo package_id.
+
+        Các item được sắp xếp theo poi_id và poi_content_id.
+        Trả về danh sách rỗng nếu package không có item nào.
+        """
         statement = (
             select(OfflinePackageItem)
             .where(OfflinePackageItem.package_id == package_id)
@@ -51,7 +56,8 @@ class OfflinePackageItemRepository:
                 ContentAudio.audio_size > 0,
                 ContentAudio.audio_duration_sec > 0,
                 ContentAudio.audio_url.regexp_match(r"^https?://[^/\s]+"),
-                ContentAudio.audio_checksum_sha256.regexp_match(r"^[0-9a-fA-F]{64}$"),
+                ContentAudio.audio_checksum_sha256.regexp_match(
+                    r"^[0-9a-fA-F]{64}$"),
                 ContentAudio.audio_mime_type.in_((
                     "audio/mpeg", "audio/aac", "audio/ogg",
                     "audio/wav", "audio/mp4", "audio/webm",
@@ -66,7 +72,8 @@ class OfflinePackageItemRepository:
                     PoiCategoryMapping.poi_category_id == category_id,
                 ).exists()
             )
-        stmt = stmt.order_by(PointOfInterest.id, PoiContent.id, ContentAudio.id)
+        stmt = stmt.order_by(PointOfInterest.id,
+                             PoiContent.id, ContentAudio.id)
         return [
             OfflineCandidate(poi=poi, content=content, audio=audio)
             for poi, content, audio in self.session.execute(stmt).all()
@@ -88,7 +95,8 @@ class OfflinePackageItemRepository:
         externally verified, inside the service's locked publication transaction.
         Never delete the referenced POI, Content, Audio or physical asset.
         """
-        existing = {item.poi_content_id: item for item in self.list_by_package(package_id)}
+        existing = {
+            item.poi_content_id: item for item in self.list_by_package(package_id)}
         selected = {candidate.content.id: candidate for candidate in candidates}
         if len(selected) != len(candidates):
             raise ValueError("Duplicate content in package candidates")
@@ -124,3 +132,4 @@ class OfflinePackageItemRepository:
                 item.audio_id = candidate.audio.id
                 item.content_version = candidate.content.content_version
                 item.last_updated_at = updated_at
+    
