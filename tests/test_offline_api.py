@@ -13,7 +13,7 @@ from app.domains.identity.routers.dependencies import (
 )
 from app.domains.offline.models.offline_package import OfflinePackageStatus
 from app.domains.offline.routers.dependencies import get_offline_service
-from app.domains.offline.schemas.offline_package import OfflinePackageAdminPage, OfflinePackagePage
+from app.domains.offline.schemas.offline_package import OfflinePackageAdminPage, OfflinePackagePublicPage, OfflinePackagePublicRead, OfflinePackageCategoryRead
 from app.domains.offline.services.offline import (
     OfflinePackageNotFound, OfflinePackagePreparationError, OfflineRebuildPlan,
 )
@@ -44,8 +44,11 @@ def package(*, published=True):
 def setup():
     app = create_app()
     service = MagicMock()
-    service.list_published_packages.return_value = OfflinePackagePage(
-        items=[package()], total=1, offset=0, limit=10,
+    service.list_published_packages.return_value = OfflinePackagePublicPage(
+        items=[OfflinePackagePublicRead.model_validate(package()).model_copy(update={
+            "region_name": "Hà Nội", "language_name": "Tiếng Việt",
+            "included_categories": [OfflinePackageCategoryRead(id="cat-food", name="Food")],
+        })], total=1, offset=0, limit=10,
     )
     service.get_published_package.return_value = package()
     service.list_admin_packages.return_value = OfflinePackageAdminPage(
@@ -199,3 +202,16 @@ def test_admin_category_filter_is_forwarded(setup):
     assert response.json()["items"][0]["included_category_ids"] == []
     service.list_admin_packages.assert_called_once_with(offset=0, limit=10, category_id="cat-food")
     assert client.get("/api/v1/admin/offline/packages?category_id=").status_code == 422
+
+
+def test_public_membership_filter_and_metadata(setup):
+    client, _, service, _ = setup
+    response = client.get("/api/v1/offline/packages?category_id=cat-food")
+    assert response.status_code == 200
+    item = response.json()["items"][0]
+    assert item["region_name"] == "Hà Nội"
+    assert item["language_name"] == "Tiếng Việt"
+    assert item["included_categories"] == [{"id": "cat-food", "name": "Food"}]
+    service.list_published_packages.assert_called_once_with(
+        region_id=None, language_id=None, category_id="cat-food", offset=0, limit=20,
+    )
