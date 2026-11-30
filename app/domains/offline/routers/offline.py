@@ -19,7 +19,10 @@ from app.domains.offline.schemas.offline_api import (
     OfflineRebuildPreviewRead, OfflineRebuildPreviewRequest,
 )
 from app.domains.offline.schemas.offline_package import (
-    OfflinePackageAdminPage, OfflinePackageAdminRead, OfflinePackagePublicPage, OfflinePackagePublicRead, OfflinePackageRead,
+    OfflinePackageAdminPage,
+    OfflinePackageAdminRead,
+    OfflinePackagePublicPage,
+    OfflinePackagePublicRead,
 )
 from app.domains.offline.schemas.offline_package_item import OfflinePackageItemRead
 from app.domains.offline.models.offline_package import OfflinePackageStatus
@@ -115,7 +118,7 @@ def download_published_manifest(
     )
 
 
-@admin_router.get("", response_model=OfflinePackagePage,
+@admin_router.get("", response_model=OfflinePackageAdminPage,
                   summary="Admin: list all offline packages",
                   tags=["Offline Package"])
 def list_admin_packages(
