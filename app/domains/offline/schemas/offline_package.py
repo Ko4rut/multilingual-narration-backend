@@ -40,3 +40,18 @@ class OfflinePackageAdminRead(OfflinePackageRead):
 
 class OfflinePackageAdminPage(OfflinePackagePage):
     items: list[OfflinePackageAdminRead]
+
+
+class OfflinePackageCategoryRead(BaseModel):
+    id: str
+    name: str
+
+
+class OfflinePackagePublicRead(OfflinePackageRead):
+    region_name: str | None = None
+    language_name: str | None = None
+    included_categories: list[OfflinePackageCategoryRead] = Field(default_factory=list)
+
+
+class OfflinePackagePublicPage(OfflinePackagePage):
+    items: list[OfflinePackagePublicRead]

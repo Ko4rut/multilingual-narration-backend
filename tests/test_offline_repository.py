@@ -246,3 +246,16 @@ def test_new_category_specific_package_is_rejected():
         service.prepare_initial_package(region_id="region-1", language_id="lang-vi", category_id="cat-food")
     packages.add.assert_not_called()
     items.add_all.assert_not_called()
+
+
+def test_public_category_filter_uses_membership_and_publication():
+    session = MagicMock(spec=Session)
+    packages = MagicMock()
+    packages.get_all.return_value = []
+    packages.get_count.return_value = 0
+    service = OfflinePackageService(session, packages, MagicMock())
+    page = service.list_published_packages(category_id="cat-food", region_id="region-1", language_id="lang-vi")
+    assert page.items == [] and page.total == 0
+    filters = dict(published_only=True, region_id="region-1", language_id="lang-vi", included_category_id="cat-food")
+    packages.get_all.assert_called_once_with(offset=0, limit=20, **filters)
+    packages.get_count.assert_called_once_with(**filters)

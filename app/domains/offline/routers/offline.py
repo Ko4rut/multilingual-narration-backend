@@ -21,7 +21,7 @@ from app.domains.offline.schemas.offline_api import (
     OfflineRebuildPreviewRead, OfflineRebuildPreviewRequest,
 )
 from app.domains.offline.schemas.offline_package import (
-    OfflinePackageAdminPage, OfflinePackageAdminRead, OfflinePackagePage, OfflinePackageRead,
+    OfflinePackageAdminPage, OfflinePackageAdminRead, OfflinePackagePublicPage, OfflinePackagePublicRead, OfflinePackageRead,
 )
 from app.domains.offline.schemas.offline_package_item import OfflinePackageItemRead
 from app.domains.offline.services.offline import (
@@ -58,7 +58,7 @@ def offline_http_errors():
         raise
 
 
-@router.get("/packages", response_model=OfflinePackagePage,
+@router.get("/packages", response_model=OfflinePackagePublicPage,
             summary="List published offline packages")
 def list_published_packages(
     service: OfflineService,
@@ -68,14 +68,14 @@ def list_published_packages(
     language_id: Annotated[str | None, Query(min_length=1, max_length=50)] = None,
     category_id: Annotated[str | None, Query(min_length=1, max_length=50)] = None,
 ):
-    """Mobile discovery. BUILDING/FAILED packages are not returned."""
+    """Mobile discovery. Category matches any included POI; BUILDING/FAILED are excluded."""
     return service.list_published_packages(
         region_id=region_id, language_id=language_id,
         category_id=category_id, offset=offset, limit=limit,
     )
 
 
-@router.get("/packages/{package_id}", response_model=OfflinePackageRead,
+@router.get("/packages/{package_id}", response_model=OfflinePackagePublicRead,
             summary="Get a published offline package")
 def get_published_package(package_id: PackageId, service: OfflineService):
     with offline_http_errors():
