@@ -210,3 +210,52 @@ def test_membership_repository_rejects_duplicate_content():
     with pytest.raises(ValueError, match="Duplicate"):
         OfflinePackageItemRepository(session).add_all([item_1, item_2])
     session.add_all.assert_not_called()
+
+
+def test_admin_category_filter_uses_actual_membership_for_list_and_count():
+    session = MagicMock(spec=Session)
+    session.scalars.return_value = []
+    repository = OfflinePackageRepository(session)
+    repository.get_all(included_category_id="cat-food")
+    repository.get_count(included_category_id="cat-food")
+    for statement in (session.scalars.call_args.args[0], session.scalar.call_args.args[0]):
+        sql = str(statement.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
+        assert "EXISTS" in sql
+        assert "offline_package_item.package_id = offline_package.id" in sql
+        assert "poi_category_mapping.poi_id = offline_package_item.poi_id" in sql
+        assert "poi_category_mapping.poi_category_id = 'cat-food'" in sql
+        assert "offline_package.category_id =" not in sql
+
+
+def test_included_category_ids_are_batched_and_distinct():
+    session = MagicMock(spec=Session)
+    session.execute.return_value = [("pack-1", "cat-food"), ("pack-1", "cat-history")]
+    repository = OfflinePackageRepository(session)
+    assert repository.get_included_category_ids(["pack-1", "pack-2"]) == {
+        "pack-1": ["cat-food", "cat-history"], "pack-2": [],
+    }
+    sql = str(session.execute.call_args.args[0].compile(dialect=postgresql.dialect()))
+    assert "SELECT DISTINCT" in sql
+    assert repository.get_included_category_ids([]) == {}
+    assert session.execute.call_count == 1
+
+
+def test_new_category_specific_package_is_rejected():
+    service, _, packages, items = make_service()
+    with pytest.raises(OfflinePackagePreparationError, match="region and language only"):
+        service.prepare_initial_package(region_id="region-1", language_id="lang-vi", category_id="cat-food")
+    packages.add.assert_not_called()
+    items.add_all.assert_not_called()
+
+
+def test_public_category_filter_uses_membership_and_publication():
+    session = MagicMock(spec=Session)
+    packages = MagicMock()
+    packages.get_all.return_value = []
+    packages.get_count.return_value = 0
+    service = OfflinePackageService(session, packages, MagicMock())
+    page = service.list_published_packages(category_id="cat-food", region_id="region-1", language_id="lang-vi")
+    assert page.items == [] and page.total == 0
+    filters = dict(published_only=True, region_id="region-1", language_id="lang-vi", included_category_id="cat-food")
+    packages.get_all.assert_called_once_with(offset=0, limit=20, **filters)
+    packages.get_count.assert_called_once_with(**filters)

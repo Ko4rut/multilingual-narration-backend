@@ -7,6 +7,7 @@ from hashlib import sha256
 from typing import Callable
 from urllib.parse import urlsplit
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.domains.catalog.models.language import Language, LanguageStatus
@@ -17,7 +18,10 @@ from app.domains.offline.models.offline_package_item import OfflinePackageItem
 from app.domains.offline.models.package_release import OfflinePackageRelease
 from app.domains.offline.repositories.offline_package import OfflinePackageRepository
 from app.domains.offline.repositories.offline_package_item import OfflinePackageItemRepository
-from app.domains.offline.schemas.offline_package import OfflinePackagePage
+from app.domains.offline.schemas.offline_package import (
+    OfflinePackageAdminPage, OfflinePackageAdminRead, OfflinePackagePublicPage,
+    OfflinePackagePublicRead, OfflinePackageCategoryRead,
+)
 from app.domains.offline.storage.manifest import FileSystemManifestStorage
 from app.domains.offline.utils.offline import make_package_key
 from app.domains.offline.utils.manifest import manifest_bytes
@@ -69,6 +73,8 @@ class OfflinePackageService:
         rollback (concurrent creation of the same canonical package key).
         No updates to existing PUBLISHED packages are made in this phase.
         """
+        if category_id is not None:
+            raise OfflinePackagePreparationError("New packages are scoped by region and language only")
         with self.session.begin():
             region = self.session.get(Region, region_id)
             language = self.session.get(Language, language_id)
@@ -375,21 +381,44 @@ class OfflinePackageService:
     def list_published_packages(
         self, *, region_id: str | None = None, language_id: str | None = None,
         category_id: str | None = None, offset: int = 0, limit: int = 20,
-    ) -> OfflinePackagePage:
-        """Public mobile catalog: only packages with published manifests."""
+    ) -> OfflinePackagePublicPage:
+        """Public mobile catalog: filter by actual POI membership."""
         filters = {
             "published_only": True,
             "region_id": region_id,
             "language_id": language_id,
-            "category_id": category_id,
+            "included_category_id": category_id,
         }
         items = self.packages.get_all(offset=offset, limit=limit, **filters)
         total = self.packages.get_count(**filters)
-        return OfflinePackagePage(
-            items=items, total=total, offset=offset, limit=limit,
+        return OfflinePackagePublicPage(
+            items=self._public_package_metadata(items), total=total, offset=offset, limit=limit,
         )
 
-    def get_published_package(self, package_id: str) -> OfflinePackage:
+    def _public_package_metadata(self, items: list[OfflinePackage]) -> list[OfflinePackagePublicRead]:
+        if not items:
+            return []
+        memberships = self.packages.get_included_category_ids([item.id for item in items])
+        region_names = dict(self.session.execute(select(Region.id, Region.region_name).where(
+            Region.id.in_({item.region_id for item in items})
+        )).all())
+        language_names = dict(self.session.execute(select(Language.id, Language.language_name).where(
+            Language.id.in_({item.language_id for item in items})
+        )).all())
+        category_ids = {category for values in memberships.values() for category in values}
+        category_names = {}
+        if category_ids:
+            category_names = dict(self.session.execute(select(PoiCategory.id, PoiCategory.category_name).where(
+                PoiCategory.id.in_(category_ids)
+            )).all())
+        return [OfflinePackagePublicRead.model_validate(item).model_copy(update={
+            "region_name": region_names.get(item.region_id),
+            "language_name": language_names.get(item.language_id),
+            "included_categories": [OfflinePackageCategoryRead(id=category, name=category_names[category])
+                                    for category in memberships[item.id] if category in category_names],
+        }) for item in items]
+
+    def get_published_package(self, package_id: str) -> OfflinePackagePublicRead:
         package = self.packages.get_by_id(package_id)
         if (
             package is None
@@ -398,21 +427,33 @@ class OfflinePackageService:
             or not package.package_checksum_sha256
         ):
             raise OfflinePackageNotFound("Offline package not found")
-        return package
+        return self._public_package_metadata([package])[0]
 
-    def list_admin_packages(self, *, offset: int = 0, limit: int = 20) -> OfflinePackagePage:
-        items = self.packages.get_all(offset=offset, limit=limit)
-        total = self.packages.get_count()
-        return OfflinePackagePage(
-            items=items, total=total, offset=offset, limit=limit,
+    def list_admin_packages(
+        self, *, offset: int = 0, limit: int = 20, category_id: str | None = None,
+    ) -> OfflinePackageAdminPage:
+        items = self.packages.get_all(offset=offset, limit=limit, included_category_id=category_id)
+        total = self.packages.get_count(included_category_id=category_id)
+        categories = self.packages.get_included_category_ids([item.id for item in items])
+        return OfflinePackageAdminPage(
+            items=[OfflinePackageAdminRead.model_validate(item).model_copy(
+                update={"included_category_ids": categories[item.id]}
+            ) for item in items], total=total, offset=offset, limit=limit,
         )
 
-    def get_admin_package(self, package_id: str) -> OfflinePackage:
+    def _require_admin_package(self, package_id: str) -> OfflinePackage:
         package = self.packages.get_by_id(package_id)
         if package is None:
             raise OfflinePackageNotFound("Offline package not found")
         return package
 
+    def get_admin_package(self, package_id: str) -> OfflinePackageAdminRead:
+        package = self._require_admin_package(package_id)
+        categories = self.packages.get_included_category_ids([package_id])
+        return OfflinePackageAdminRead.model_validate(package).model_copy(
+            update={"included_category_ids": categories[package_id]}
+        )
+
     def get_admin_package_items(self, package_id: str) -> list[OfflinePackageItem]:
-        self.get_admin_package(package_id)
+        self._require_admin_package(package_id)
         return self.items.list_by_package(package_id)
