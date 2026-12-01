@@ -34,6 +34,18 @@ class PoiCategoryRepository:
             )
         )
 
+    def get_by_ids(self, category_ids: list[str]) -> list[PoiCategory]:
+        """Lấy các danh mục được tham chiếu, sắp xếp ổn định theo tên."""
+        if not category_ids:
+            return []
+        return list(
+            self.session.scalars(
+                select(PoiCategory)
+                .where(PoiCategory.id.in_(category_ids))
+                .order_by(PoiCategory.category_name, PoiCategory.id)
+            )
+        )
+
     def get_by_id(self, category_id: str, *, for_update: bool = False) -> PoiCategory | None:
         return self.session.get(PoiCategory, category_id, with_for_update=for_update)
 

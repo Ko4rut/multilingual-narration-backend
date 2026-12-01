@@ -31,8 +31,12 @@ class PoiRead(BaseModel):
     last_updated_at: datetime
 
 
+class PublicPoiRead(PoiRead):
+    categories: list[PoiCategoryRead] = Field(default_factory=list)
+
+
 class PoiPage(BaseModel):
-    items: list[PoiRead]
+    items: list[PublicPoiRead]
     total: int
     offset: int
     limit: int

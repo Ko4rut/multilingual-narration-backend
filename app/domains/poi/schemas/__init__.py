@@ -15,6 +15,7 @@ from app.domains.poi.schemas.point_of_interest import (
     PoiImageUploadRead,
     PoiPage,
     PoiRead,
+    PublicPoiRead,
     PoiStatusUpdate,
     PoiUpdate,
 )
@@ -39,6 +40,7 @@ __all__ = [
     "PoiImageUploadRead",
     "PoiPage",
     "PoiRead",
+    "PublicPoiRead",
     "PoiStatusUpdate",
     "PoiUpdate",
     "PublishedNarration",

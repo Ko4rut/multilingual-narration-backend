@@ -48,6 +48,7 @@ class OfflinePackageCategoryRead(BaseModel):
 
 
 class OfflinePackagePublicRead(OfflinePackageRead):
+    poi_count: int = Field(default=0, ge=0)
     region_name: str | None = None
     language_name: str | None = None
     included_categories: list[OfflinePackageCategoryRead] = Field(default_factory=list)

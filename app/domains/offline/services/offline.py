@@ -398,7 +398,9 @@ class OfflinePackageService:
     def _public_package_metadata(self, items: list[OfflinePackage]) -> list[OfflinePackagePublicRead]:
         if not items:
             return []
-        memberships = self.packages.get_included_category_ids([item.id for item in items])
+        package_ids = [item.id for item in items]
+        memberships = self.packages.get_included_category_ids(package_ids)
+        poi_counts = self.packages.get_poi_counts(package_ids)
         region_names = dict(self.session.execute(select(Region.id, Region.region_name).where(
             Region.id.in_({item.region_id for item in items})
         )).all())
@@ -412,6 +414,7 @@ class OfflinePackageService:
                 PoiCategory.id.in_(category_ids)
             )).all())
         return [OfflinePackagePublicRead.model_validate(item).model_copy(update={
+            "poi_count": poi_counts[item.id],
             "region_name": region_names.get(item.region_id),
             "language_name": language_names.get(item.language_id),
             "included_categories": [OfflinePackageCategoryRead(id=category, name=category_names[category])

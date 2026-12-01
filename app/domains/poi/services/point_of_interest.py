@@ -26,6 +26,7 @@ from app.domains.poi.schemas.point_of_interest import (
     PoiFormOptions,
     PoiPage,
     PoiRead,
+    PublicPoiRead,
     PoiUpdate,
 )
 from app.domains.poi.utils import generate_dated_identifier, get_constraint_name
@@ -34,8 +35,15 @@ from app.domains.poi.utils import generate_dated_identifier, get_constraint_name
 class PublicPointOfInterestService:
     """Cung cấp các truy vấn POI công khai."""
 
-    def __init__(self, repository: PoiRepository):
+    def __init__(
+        self,
+        repository: PoiRepository,
+        mappings: PoiCategoryMappingRepository,
+        category_repository: PoiCategoryRepository,
+    ):
         self.repository = repository
+        self.mappings = mappings
+        self.category_repository = category_repository
 
     def list_pois(self, *, offset: int, limit: int) -> PoiPage:
         items = self.repository.get_all(
@@ -45,13 +53,37 @@ class PublicPointOfInterestService:
             sort_by="id",
         )
         total = self.repository.get_count(poi_status="ACTIVE")
-        return PoiPage(items=items, total=total, offset=offset, limit=limit)
+        return PoiPage(
+            items=self._responses(items), total=total, offset=offset, limit=limit
+        )
 
-    def get_poi(self, poi_id: str) -> PointOfInterest:
+    def get_poi(self, poi_id: str) -> PublicPoiRead:
         poi = self.repository.get_by_id(poi_id, active_only=True)
         if poi is None:
             raise ResourceNotFound("POI not found")
-        return poi
+        return self._responses([poi])[0]
+
+    def _responses(self, pois: list[PointOfInterest]) -> list[PublicPoiRead]:
+        if not pois:
+            return []
+        poi_ids = [poi.id for poi in pois]
+        mappings = self.mappings.get_category_ids_by_poi_ids(poi_ids)
+        category_ids = list({category_id for ids in mappings.values() for category_id in ids})
+        categories = {
+            category.id: category
+            for category in self.category_repository.get_by_ids(category_ids)
+        }
+        return [
+            PublicPoiRead(
+                **PoiRead.model_validate(poi).model_dump(),
+                categories=[
+                    categories[category_id]
+                    for category_id in mappings[poi.id]
+                    if category_id in categories
+                ],
+            )
+            for poi in pois
+        ]
 
 
 class PointOfInterestService:
