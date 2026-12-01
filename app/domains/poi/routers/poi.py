@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.domains.identity.services.authentication import AuthenticatedIdentity
 from app.domains.poi.repositories.point_of_interest import PoiRepository
+from app.domains.poi.repositories.poi_category_mapping import PoiCategoryMappingRepository
+from app.domains.catalog.repositories.poi_category import PoiCategoryRepository
 from app.domains.poi.providers.qr_code import render_qr_png
 from app.domains.poi.routers.dependencies import (
     get_content_audio_service, get_point_of_interest_service,
@@ -18,7 +20,7 @@ from app.domains.poi.routers.dependencies import (
 )
 from app.domains.poi.routers.http import poi_http_errors
 from app.domains.poi.schemas.point_of_interest import (
-    AdminPoiPage, AdminPoiRead, PoiCreate, PoiFormOptions, PoiRead,
+    AdminPoiPage, AdminPoiRead, PoiCreate, PoiFormOptions, PublicPoiRead,
     PoiImageUploadRead, PoiPage, PoiStatus, PoiStatusUpdate, PoiUpdate,
 )
 from app.domains.poi.schemas.content_audio import (
@@ -76,7 +78,11 @@ def get_poi_image(
 def get_public_point_of_interest_service(
     session: Annotated[Session, Depends(get_session)],
 ) -> PublicPointOfInterestService:
-    return PublicPointOfInterestService(PoiRepository(session))
+    return PublicPointOfInterestService(
+        PoiRepository(session),
+        PoiCategoryMappingRepository(session),
+        PoiCategoryRepository(session),
+    )
 
 
 @router.get(
@@ -95,7 +101,7 @@ def list_pois(
 
 
 @router.get(
-    "/{poi_id}", response_model=PoiRead, summary="Get an active POI",
+    "/{poi_id}", response_model=PublicPoiRead, summary="Get an active POI",
     tags=["Point Of Interest (Public)"],
 )
 def get_poi(

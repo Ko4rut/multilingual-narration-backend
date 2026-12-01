@@ -30,7 +30,7 @@ def package(*, published=True):
         category_id=None, region_id="region-1", language_id="lang-vi",
         package_key="region:HAN|lang:vi", package_name="Hà Nội (Tiếng Việt)",
         package_url="https://cdn.example.local/manifest/v1.json" if published else None,
-        package_version=1, total_size=2048 if published else None,
+        package_version=1, total_size=2048 if published else None, poi_count=3,
         package_checksum_sha256="a" * 64 if published else None,
         package_status=(
             OfflinePackageStatus.PUBLISHED if published else OfflinePackageStatus.BUILDING
@@ -101,6 +101,7 @@ def test_public_package_listing_and_detail(setup):
     assert response.status_code == 200
     assert len(response.json()["items"]) == 1
     assert response.json()["items"][0]["package_status"] == "PUBLISHED"
+    assert response.json()["items"][0]["poi_count"] == 3
     assert response.json()["total"] == 1
     assert client.get("/api/v1/offline/packages/pack-1").status_code == 200
     service.list_published_packages.assert_called_once_with(
