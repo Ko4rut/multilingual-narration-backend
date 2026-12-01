@@ -240,6 +240,19 @@ def test_included_category_ids_are_batched_and_distinct():
     assert session.execute.call_count == 1
 
 
+def test_poi_counts_are_batched_and_distinct():
+    session = MagicMock(spec=Session)
+    session.execute.return_value = [("pack-1", 3)]
+    repository = OfflinePackageRepository(session)
+    assert repository.get_poi_counts(["pack-1", "pack-2"]) == {
+        "pack-1": 3, "pack-2": 0,
+    }
+    sql = str(session.execute.call_args.args[0].compile(dialect=postgresql.dialect()))
+    assert "count(distinct(offline_package_item.poi_id))" in sql.lower()
+    assert repository.get_poi_counts([]) == {}
+    assert session.execute.call_count == 1
+
+
 def test_new_category_specific_package_is_rejected():
     service, _, packages, items = make_service()
     with pytest.raises(OfflinePackagePreparationError, match="region and language only"):

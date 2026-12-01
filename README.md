@@ -464,7 +464,7 @@ and rebuilding the API image, open `http://localhost:8000/docs` and expand
 
 | Method | Path | Access | Contract |
 | --- | --- | --- | --- |
-| GET | `/api/v1/offline/packages` | Public | Published package page with `items`, `total`, `offset`, `limit` (filter by region/language/category IDs) |
+| GET | `/api/v1/offline/packages` | Public | Published package page with POI count, size metadata and region/language/category labels (filter by their IDs) |
 | GET | `/api/v1/offline/packages/{package_id}` | Public | Published package metadata including manifest URL/checksum |
 | GET | `/api/v1/admin/offline/packages` | Offline Package Management: read | All-status page with `items`, `total`, `offset`, `limit` |
 | GET | `/api/v1/admin/offline/packages/{package_id}` | Offline Package Management: read | Package detail |

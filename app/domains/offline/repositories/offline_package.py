@@ -107,5 +107,22 @@ class OfflinePackageRepository:
             result[package_id].append(category_id)
         return result
 
+    def get_poi_counts(self, package_ids: list[str]) -> dict[str, int]:
+        """Đếm POI riêng biệt của nhiều package trong một truy vấn."""
+        result = {package_id: 0 for package_id in package_ids}
+        if not package_ids:
+            return result
+        statement = (
+            select(
+                OfflinePackageItem.package_id,
+                func.count(func.distinct(OfflinePackageItem.poi_id)),
+            )
+            .where(OfflinePackageItem.package_id.in_(package_ids))
+            .group_by(OfflinePackageItem.package_id)
+        )
+        for package_id, poi_count in self.session.execute(statement):
+            result[package_id] = poi_count
+        return result
+
     def add(self, package: OfflinePackage) -> None:
         self.session.add(package)
