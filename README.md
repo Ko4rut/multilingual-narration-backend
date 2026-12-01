@@ -292,9 +292,10 @@ Language codes retain a database format check for two or three lowercase letters
 The backend additionally validates that submitted codes really belong to ISO
 639-1 or ISO 639-2 (including bibliographic and terminology variants).
 - `GET /api/v1/pois?offset=0&limit=20` trả
-  `{items, total, offset, limit}`
+  `{items, total, offset, limit}`; mỗi item có `categories` chứa ID, tên và mã
+  của toàn bộ danh mục được gán cho POI.
 - `GET /api/v1/pois/{poi_id}` where `poi_id` is a string such as
-  `poi-010926-951c03a1`
+  `poi-010926-951c03a1` và trả cùng cấu trúc category như API danh sách.
 
 POI management endpoints are available under `/api/v1/admin/pois` with
 `POI Management` permissions. They support list/detail, create/update/status,
