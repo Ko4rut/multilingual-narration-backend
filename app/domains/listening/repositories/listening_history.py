@@ -44,5 +44,16 @@ class ListeningHistoryRepository:
         self.session.add(event)
 
     def count_all(self) -> int:
-        statement = select(func.count()).select_from(ListeningHistory)
-        return int(self.session.scalar(statement) or 0)
+        # Tạo biểu thức đếm
+        count_expression = func.count()
+        # Select theo biểu thức đếm
+        statement = select(count_expression)
+        # Select từ bảng Listening History
+        statement = statement.select_from(ListeningHistory)
+        # Thực thi câu truy vấn
+        result = self.session.scalar(statement)
+        
+        if result is None:
+            return 0
+        total = int(result)
+        return total
