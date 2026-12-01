@@ -1,0 +1,44 @@
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+from app.domains.listening.models.listening_history import (
+    ListeningHistory,
+)
+
+from datetime import datetime
+
+
+class DashboardRepository:
+    def __init__(self, session: Session):
+        self.session = session
+
+    def count_listening_sessions(
+        self,
+        start_time: datetime,
+        end_time: datetime,
+    ) -> int:
+        # Tạo biểu thức đếm
+        count_expression = func.count()
+        # Select theo biểu thức đếm
+        statement = select(count_expression)
+        # Select từ bảng Listening History
+        statement = statement.select_from(ListeningHistory)
+        
+        # Điều kiện bắt đầu khoảng thời gian
+        statement = statement.where(
+            ListeningHistory.started_at >= start_time
+        )
+
+        # Điều kiện kết thúc khoảng thời gian
+        statement = statement.where(
+            ListeningHistory.started_at < end_time
+        )
+        # Thực thi câu truy vấn
+        result = self.session.scalar(statement)
+
+        if result is None:
+            return 0
+        total = int(result)
+        return total
+
+    def count_completed_session(self):
+        pass

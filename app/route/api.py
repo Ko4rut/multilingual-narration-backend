@@ -16,6 +16,7 @@ from app.domains.poi.routers import audio_router as poi_audio_router
 from app.domains.poi.routers import content_router as poi_content_router
 from app.domains.poi.routers import asset_router as poi_asset_router
 from app.domains.poi.routers import image_asset_router as poi_image_asset_router
+from app.domains.dashboard.routers import dashboard_router as dashboard_router
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -46,3 +47,5 @@ api_router.include_router(listening_router)
 api_router.include_router(offline_router)
 api_router.include_router(offline_admin_router)
 
+# Domain Dashboard
+api_router.include_router(dashboard_router)
