@@ -51,12 +51,17 @@ class DashboardService:
             completion_rate = completed_session / total_listening_sessions
             completion_rate = completion_rate * 100
             completion_rate = round(completion_rate, 2)
-            
+          
+        # Tính thời gian trung bình
+        average_listening_duration_sec = self.repository.get_average_listening_duration(
+            start_time,
+            end_time
+        )
         summary = DashboardSummary(
             total_listening_sessions=total_listening_sessions,
             total_active_pois=total_active_pois,
             completion_rate=completion_rate,
-            average_listening_duration_sec=0,
+            average_listening_duration_sec=average_listening_duration_sec,
         )
         
         # Dữ liệu biểu đồ tạm thời

@@ -69,3 +69,37 @@ class DashboardRepository:
             return 0
         
         return result
+    
+
+    def get_average_listening_duration(
+        self,
+        start_time: datetime,
+        end_time: datetime,
+    ) -> float | None:
+
+        #Tạo biểu thức tính trung bình
+        avg_expression = func.avg(ListeningHistory.duration_sec)
+        
+        # Tạo câu lệnh SELECT
+        statement = select(avg_expression)
+        
+        # Xác định bảng truy vấn
+        statement = statement.select_from(ListeningHistory)
+    
+        # Điều kiện bắt đầu khoảng thời gian
+        statement = statement.where(
+            ListeningHistory.started_at >= start_time
+        )
+
+        # Điều kiện kết thúc khoảng thời gian
+        statement = statement.where(
+            ListeningHistory.started_at < end_time
+        )
+
+        # Thực thi truy vấn
+        result = self.session.scalar(statement)
+
+        if result is None:
+            return None
+
+        return float(result)
