@@ -4,6 +4,8 @@ from app.domains.listening.models.listening_history import (
     ListeningHistory,
 )
 
+from app.domains.poi.models.point_of_interest import PointOfInterest
+
 from datetime import datetime
 
 
@@ -151,6 +153,110 @@ class DashboardRepository:
         result = self.session.execute(statement)
 
         # Lấy toàn bộ các dòng kết quả
+        rows = result.all()
+
+        return rows
+
+    def get_popular_pois(
+        self,
+        start_time: datetime,
+        end_time: datetime,
+        limit: int = 5,
+    ):
+        # Tạo biểu thức đếm số lượt nghe
+        count_expression = func.count()
+
+        # Chọn ID, tên POI và số lượt nghe
+        statement = select(
+            PointOfInterest.id,
+            PointOfInterest.poi_name,
+            count_expression,
+        )
+
+        statement = statement.select_from(ListeningHistory)
+
+        # Kết hợp lịch sử nghe với POI
+        statement = statement.join(
+            PointOfInterest,
+            ListeningHistory.poi_id == PointOfInterest.id,
+        )
+
+        statement = statement.where(
+            ListeningHistory.started_at >= start_time
+        )
+
+        statement = statement.where(
+            ListeningHistory.started_at < end_time
+        )
+
+        # Gom nhóm theo từng POI
+        statement = statement.group_by(
+            PointOfInterest.id,
+            PointOfInterest.poi_name,
+        )
+
+        # Xếp hạng theo lượt nghe, dùng ID để xử lý trường hợp bằng nhau
+        statement = statement.order_by(
+            count_expression.desc(),
+            PointOfInterest.id.asc(),
+        )
+
+        statement = statement.limit(limit)
+
+        result = self.session.execute(statement)
+
+        rows = result.all()
+
+        return rows
+
+    def get_listening_heatmap(
+        self,
+        start_time: datetime,
+        end_time: datetime,
+    ):
+        # Chuyển thời gian sang múi giờ Việt Nam
+        local_time_expression = func.timezone(
+            "Asia/Ho_Chi_Minh",
+            ListeningHistory.started_at,
+        )
+
+        # ISO weekday: Thứ Hai = 1, Chủ nhật = 7
+        day_expression = func.extract("isodow", local_time_expression)
+
+        # Lấy giờ trong ngày (0 - 23)
+        hour_expression = func.extract("hour", local_time_expression)
+
+        count_expression = func.count()
+
+        statement = select(
+            day_expression,
+            hour_expression,
+            count_expression,
+        )
+
+        statement = statement.select_from(ListeningHistory)
+
+        statement = statement.where(
+            ListeningHistory.started_at >= start_time
+        )
+
+        statement = statement.where(
+            ListeningHistory.started_at < end_time
+        )
+
+        # Gom nhóm theo thứ và giờ
+        statement = statement.group_by(
+            day_expression,
+            hour_expression,
+        )
+
+        statement = statement.order_by(
+            day_expression.asc(),
+            hour_expression.asc(),
+        )
+
+        result = self.session.execute(statement)
+
         rows = result.all()
 
         return rows

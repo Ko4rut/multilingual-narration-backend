@@ -9,6 +9,9 @@ from app.domains.dashboard.schemas.dashboard import (
     DashboardResponse,
     ListeningDurationPoint,
     ListeningDurationTrend,
+    PopularPoi,
+    ListeningHeatmapCell,
+    HourlyListeningActivity,
 )
 
 from app.domains.poi.repositories.point_of_interest import PoiRepository
@@ -108,13 +111,82 @@ class DashboardService:
             points=points,
         )
 
+        # Lấy danh sách POI có nhiều lượt nghe nhất
+        popular_rows = self.repository.get_popular_pois(
+            start_time,
+            end_time,
+        )
+
+        popular_pois: list[PopularPoi] = []
+
+        for row in popular_rows:
+            poi_id = row[0]
+            poi_name = row[1]
+            total_plays = row[2]
+
+            popular_poi = PopularPoi(
+                poi_id=poi_id,
+                poi_name=poi_name,
+                total_plays=total_plays,
+            )
+
+            popular_pois.append(popular_poi)
+
+        # Lấy số lượt nghe theo thứ và giờ
+        heatmap_rows = self.repository.get_listening_heatmap(
+            start_time,
+            end_time,
+        )
+
+        # Lưu số lượt nghe theo từng cặp (thứ, giờ)
+        heatmap_counts: dict[tuple[int, int], int] = {}
+
+        for row in heatmap_rows:
+            day_of_week = int(row[0])
+            hour = int(row[1])
+            total_plays = row[2]
+
+            heatmap_counts[(day_of_week, hour)] = total_plays
+
+        listening_heatmap: list[ListeningHeatmapCell] = []
+
+        # Khởi tạo 24 giờ để cộng dồn lượt nghe từ Heatmap
+        hourly_counts: list[int] = [0] * 24
+
+        # Tạo đủ 7 thứ và 24 giờ, kể cả khi không có lượt nghe
+        for day_of_week in range(1, 8):
+            for hour in range(24):
+                total_plays = heatmap_counts.get((day_of_week, hour), 0)
+
+                cell = ListeningHeatmapCell(
+                    day_of_week=day_of_week,
+                    hour=hour,
+                    total_plays=total_plays,
+                )
+
+                listening_heatmap.append(cell)
+
+                # Cộng lượt nghe cùng giờ từ các thứ khác nhau
+                hourly_counts[hour] = hourly_counts[hour] + total_plays
+
+        # Tạo dữ liệu biểu đồ theo giờ từ kết quả Heatmap
+        hourly_listening_activity: list[HourlyListeningActivity] = []
+
+        for hour in range(24):
+            activity = HourlyListeningActivity(
+                hour=hour,
+                total_plays=hourly_counts[hour],
+            )
+
+            hourly_listening_activity.append(activity)
+
         # Tổng hợp Response
         response = DashboardResponse(
             summary=summary,
             listening_duration_trend=listening_duration_trend,
-            popular_pois=[],
-            listening_heatmap=[],
-            hourly_listening_activity=[],
+            popular_pois=popular_pois,
+            listening_heatmap=listening_heatmap,
+            hourly_listening_activity=hourly_listening_activity,
         )
 
         return response

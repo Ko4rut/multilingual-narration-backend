@@ -340,6 +340,15 @@ from `qr_code`, forces `trigger_type=QR_CODE`, and inserts an idempotent
 Managers with `Listening Analytics/read` can retrieve the all-time listening count
 from `GET /api/v1/listening/dashboard`.
 
+The administrative dashboard at `GET /api/v1/admin/dashboard?period=30`
+uses the same permission and accepts 7, 30 or 90 days (default 30). It returns
+summary metrics, daily listening duration, the top five POIs by session count,
+a 7-by-24 listening heatmap and 24 hourly totals. Listening metrics use the
+rolling period based on session start time; active POIs are counted at present.
+Daily and hourly grouping use Asia/Ho_Chi_Minh, with ISO weekdays 1–7 and
+hours 0–23. Empty heatmap and hourly buckets are zero-filled. POIs with
+historical sessions remain eligible even if currently inactive.
+
 ## Group 3 — first-build offline package staging
 
 The new `feature/group3-offline-package-manifest-20261106` branch introduces
