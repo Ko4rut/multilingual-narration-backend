@@ -74,11 +74,9 @@ services:
       <<: *backend-environment
       DASHBOARD_SEED_ENABLED: "true"
     command: ["python", "-m", "scripts.seed_dashboard"]
-    # Baseline/migrations must already be initialized. Do not rerun migrate:
-    # the baseline seed can reset existing POI statuses.
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     restart: "no"
 
   offline-worker:
