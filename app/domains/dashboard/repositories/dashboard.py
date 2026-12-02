@@ -103,3 +103,54 @@ class DashboardRepository:
             return None
 
         return float(result)
+    
+    def get_listening_duration_trend(
+        self,
+        start_time: datetime,
+        end_time: datetime,
+    ):
+
+        # Chuyển thời gian sang múi giờ Việt Nam
+        local_time_expression = func.timezone(
+            "Asia/Ho_Chi_Minh",
+            ListeningHistory.started_at,
+        )
+
+        # Lấy phần ngày từ thời gian
+        date_expression = func.date(local_time_expression)
+
+        # Tạo biểu thức tính tổng thời lượng nghe
+        sum_expression = func.sum(ListeningHistory.duration_sec)
+
+        # Tạo câu lệnh SELECT
+        statement = select(
+            date_expression,
+            sum_expression,
+        )
+
+        # Xác định bảng truy vấn
+        statement = statement.select_from(ListeningHistory)
+
+        # Điều kiện bắt đầu khoảng thời gian
+        statement = statement.where(
+            ListeningHistory.started_at >= start_time
+        )
+
+        # Điều kiện kết thúc khoảng thời gian
+        statement = statement.where(
+            ListeningHistory.started_at < end_time
+        )
+
+        # Gom nhóm theo ngày
+        statement = statement.group_by(date_expression)
+
+        # Sắp xếp theo ngày tăng dần
+        statement = statement.order_by(date_expression.asc())
+
+        # Thực thi câu truy vấn
+        result = self.session.execute(statement)
+
+        # Lấy toàn bộ các dòng kết quả
+        rows = result.all()
+
+        return rows

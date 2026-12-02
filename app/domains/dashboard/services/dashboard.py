@@ -7,10 +7,12 @@ from app.domains.dashboard.repositories.dashboard import (
 from app.domains.dashboard.schemas.dashboard import (
     DashboardSummary,
     DashboardResponse,
+    ListeningDurationPoint,
     ListeningDurationTrend,
 )
 
 from app.domains.poi.repositories.point_of_interest import PoiRepository
+
 
 class DashboardService:
     def __init__(self, repository: DashboardRepository, poi_repository: PoiRepository):
@@ -57,6 +59,7 @@ class DashboardService:
             start_time,
             end_time
         )
+        
         summary = DashboardSummary(
             total_listening_sessions=total_listening_sessions,
             total_active_pois=total_active_pois,
@@ -64,10 +67,45 @@ class DashboardService:
             average_listening_duration_sec=average_listening_duration_sec,
         )
         
-        # Dữ liệu biểu đồ tạm thời
+        # Lấy dữ liệu thời lượng nghe theo từng ngày
+        duration_rows = self.repository.get_listening_duration_trend(
+            start_time,
+            end_time,
+        )
+        
+        # Khởi tạo danh sách các điểm trên biểu đồ
+        points: list[ListeningDurationPoint] = []
+
+        # Khởi tạo tổng thời lượng nghe
+        total_duration_sec = 0
+        
+        # Duyệt từng dòng kết quả
+        for row in duration_rows:
+
+            listening_date = row[0]
+
+            duration_sec = row[1]
+
+            # Xử lý trường hợp SUM trả về None
+            if duration_sec is None:
+                duration_sec = 0
+
+            # Cộng dồn tổng thời lượng nghe
+            total_duration_sec = total_duration_sec + duration_sec
+
+            # Tạo một điểm dữ liệu trên biểu đồ
+            point = ListeningDurationPoint(
+                date=listening_date.isoformat(),
+                duration_sec=duration_sec,
+            )
+
+            # Thêm điểm dữ liệu vào danh sách
+            points.append(point)
+
+        # Tổng hợp dữ liệu biểu đồ
         listening_duration_trend = ListeningDurationTrend(
-            total_duration_sec=0,
-            points=[],
+            total_duration_sec=total_duration_sec,
+            points=points,
         )
 
         # Tổng hợp Response
