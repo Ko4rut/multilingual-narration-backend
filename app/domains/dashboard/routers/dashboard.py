@@ -25,6 +25,8 @@ from app.domains.identity.services.authentication import (
     AuthenticatedIdentity,
 )
 
+from app.domains.poi.repositories.point_of_interest import PoiRepository
+
 dashboard_router = APIRouter(
     prefix="/admin/dashboard",
     tags=["Dashboard"],
@@ -35,8 +37,8 @@ def get_dashboard_service(
 ) -> DashboardService:
 
     repository = DashboardRepository(session)
-
-    service = DashboardService(repository)
+    poi_repository = PoiRepository(session)
+    service = DashboardService(repository, poi_repository)
 
     return service
 

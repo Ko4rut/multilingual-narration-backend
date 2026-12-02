@@ -22,7 +22,7 @@ class DashboardRepository:
         statement = select(count_expression)
         # Select từ bảng Listening History
         statement = statement.select_from(ListeningHistory)
-        
+
         # Điều kiện bắt đầu khoảng thời gian
         statement = statement.where(
             ListeningHistory.started_at >= start_time
@@ -37,8 +37,35 @@ class DashboardRepository:
 
         if result is None:
             return 0
-        total = int(result)
-        return total
+        
+        return result
 
-    def count_completed_session(self):
-        pass
+    def count_completed_session(
+        self,
+        start_time: datetime,
+        end_time: datetime
+        ) -> int:
+        count_expression = func.count()
+
+        statement = select(count_expression)
+
+        statement = statement.select_from(ListeningHistory)
+
+        # Điều kiện bắt đầu khoảng thời gian
+        statement = statement.where(
+            ListeningHistory.started_at >= start_time
+        )
+
+        # Điều kiện kết thúc khoảng thời gian
+        statement = statement.where(
+            ListeningHistory.started_at < end_time
+        )
+
+        statement = statement.where(ListeningHistory.completed_at.is_not(None))
+
+        result = self.session.scalar(statement)
+        
+        if result is None:
+            return 0
+        
+        return result

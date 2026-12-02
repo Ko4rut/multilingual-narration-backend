@@ -10,11 +10,13 @@ from app.domains.dashboard.schemas.dashboard import (
     ListeningDurationTrend,
 )
 
+from app.domains.poi.repositories.point_of_interest import PoiRepository
 
 class DashboardService:
-    def __init__(self, repository: DashboardRepository):
+    def __init__(self, repository: DashboardRepository, poi_repository: PoiRepository):
         self.repository = repository
-        
+        self.poi_repository = poi_repository
+    
     def get_dashboard(self, period: int) -> DashboardResponse:
         
         # Xác định thời điểm kết thúc
@@ -32,12 +34,28 @@ class DashboardService:
                 start_time,
                 end_time,
             )
-        )
+        )        
         
+        total_active_pois = self.poi_repository.get_count(poi_status= "ACTIVE")
+         
+        # Lấy số phiên nghe đã hoàn thành
+        completed_session = self.repository.count_completed_session(
+            start_time,
+            end_time,
+        )
+
+        # Tính tỉ lệ phiên nghe được hoàn thành
+        completion_rate = 0.0
+
+        if total_listening_sessions > 0:
+            completion_rate = completed_session / total_listening_sessions
+            completion_rate = completion_rate * 100
+            completion_rate = round(completion_rate, 2)
+            
         summary = DashboardSummary(
             total_listening_sessions=total_listening_sessions,
-            total_active_pois=0,
-            completion_rate=0,
+            total_active_pois=total_active_pois,
+            completion_rate=completion_rate,
             average_listening_duration_sec=0,
         )
         
