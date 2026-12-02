@@ -149,6 +149,45 @@ docker compose down
 The application image runs as an unprivileged user. Its build context excludes
 local environments, Git data, caches, logs, and `.env`.
 
+## Optional dashboard demo seed (development only)
+
+The default Compose startup does not generate listening history. After the
+initial migration and baseline seed have completed successfully, explicitly run:
+
+```bash
+docker compose --profile seed run --rm --build seed-dashboard
+docker compose --profile seed run --rm seed-dashboard python -m scripts.seed_dashboard --reset
+docker compose --profile seed run --rm seed-dashboard python -m scripts.seed_dashboard --clean
+```
+
+The first command creates 10,000 synthetic listening sessions over the last 90
+days, with 500 deterministic installation UUIDs, weighted POI popularity,
+busier weekends and daytime hours, all three trigger types, and roughly 78%
+completion. Re-running without flags leaves existing demo sessions unchanged;
+`--reset` atomically replaces them with fresh dates, and `--clean` removes only
+the reserved demo ID prefix and installation UUID namespace. Existing real
+listening history is preserved.
+
+This is for a disposable or local demonstration database only. The profile
+explicitly enables the script; do not enable it in production. It rejects
+non-local PostgreSQL hosts, but a local tunnel or a Compose host can still
+point to a shared database: verify the destination before running. The service
+does not rerun the baseline seed, activate POIs, publish contents or generate
+audio. It uses existing PUBLISHED content where possible and DRAFT content
+otherwise to simulate analytics on a fresh baseline. Consequently Total Active
+POIs can still be zero until actual activation. Demo history is intentionally
+synthetic and must not be presented as real visitor traffic.
+
+For a local PowerShell run with the development database configured:
+
+```powershell
+$env:DASHBOARD_SEED_ENABLED = "true"
+python -m scripts.seed_dashboard
+# Refresh dates: python -m scripts.seed_dashboard --reset
+# Remove demo history: python -m scripts.seed_dashboard --clean
+Remove-Item Env:DASHBOARD_SEED_ENABLED
+```
+
 ## Local setup
 
 This checkout uses the existing `venv` directory:

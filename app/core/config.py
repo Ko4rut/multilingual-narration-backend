@@ -15,6 +15,7 @@ class Settings(BaseSettings):
 
     app_name: str = "Multilingual Narration API"
     database_url: SecretStr
+    dashboard_seed_enabled: bool = False
     # Local development storage. Docker overrides this to a named-volume mount.
     offline_manifest_dir: Path = Path(__file__).resolve().parents[2] / "var" / "offline" / "manifests"
     offline_manifest_public_base_url: str = "http://localhost:8000/api/v1/offline/manifests"
