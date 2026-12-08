@@ -219,21 +219,24 @@ On a **fresh empty database**, the seed creates the following baseline:
   with `Argon2PasswordHasher` only on account creation and is never reset
   by a later seed.
 - 5 languages (vi/en/ja/fr/ko), 16 Ho Chi Minh City urban districts and
-  6 English POI categories.
-- 12 English INACTIVE POIs in Ho Chi Minh City, mapped to their appropriate
-  regions and categories.
-- 24 DRAFT narration records (version 1): five supported-language records for
-  each of the original three POIs and one English record for each added POI.
-- No content audio, login sessions, listening history, offline packages,
-  offline package items or audit logs. These records arise from actual use.
+  8 English POI categories.
+- 20 POIs in Ho Chi Minh City, mapped to their appropriate regions and
+  categories. Nam Hai Church, Saigon University - Main Campus, Thien Lam
+  Pagoda, An Phu Pagoda, Vo Van Kiet Park and Chanh Hung Park are ready-to-demo
+  `ACTIVE`; the remaining POIs are `INACTIVE`.
+- 44 narration records (version 1). The six ready-to-demo POIs have English
+  `PUBLISHED` content with approval metadata and bundled TTS audio; the other
+  narration records remain `DRAFT`.
+- No login sessions, listening history, offline packages, offline package
+  items or audit logs. These records arise from actual use.
 
 Each POI references a checksum-named image included under `assets/images/pois`;
-its QR payload is `mnr://pois/{poi_id}`. Audio is created by the existing TTS flow after content approval
-and publication, not by the seed. The existing self-review restriction is
-unchanged: an author cannot approve their own narration, including the
-sole admin account. Permission changes made later through the UI are
-preserved on re-seeding because initial grants occur only when creating
-the role.
+its QR payload is `mnr://pois/{poi_id}`. The six demo audio files are bundled
+directly under `assets/audio/tts`, the same internal directory used by the TTS
+flow; other audio is created by the existing TTS flow after
+content approval and publication. Permission changes made later through the UI
+are preserved on re-seeding because initial grants occur only when creating the
+role.
 
 Re-running seed inserts missing baseline records but does **not** remove
 obsolete demo rows from a pre-existing database. To get the exact baseline,

@@ -17,6 +17,7 @@ from app.domains.identity.security.argon2_password_hasher import Argon2PasswordH
 from app.domains.poi.providers.qr_code import create_poi_qr_payload
 from app.models import (
     Action,
+    ContentAudio,
     Language,
     ManagementFunction,
     ManagerUser,
@@ -46,9 +47,43 @@ STRING_ID_PREFIXES = {
     Role: "role",
 }
 DATED_ID_PREFIXES = {
+    ContentAudio: "audio",
     ManagerUser: "user",
     PoiContent: "cont",
     PointOfInterest: "poi",
+}
+
+ACTIVE_DEMO_AUDIO = {
+    "nam-hai-church": {
+        "checksum": "4f2205e2cfd6646801a1a8beefce0415a8b4d72f40a855a99311455f85be2c98",
+        "size": 148_608,
+        "duration_sec": 19,
+    },
+    "saigon-university-main-campus": {
+        "checksum": "431c1d8c046a4d4f3d78552b2deb665586d398b9cbdb4e3d060fec3181a23397",
+        "size": 161_856,
+        "duration_sec": 21,
+    },
+    "thien-lam-pagoda": {
+        "checksum": "8a846b0932c7587453acbfcc9165827b2f0d7232d95146a0c27ae2ee4563fc85",
+        "size": 122_880,
+        "duration_sec": 16,
+    },
+    "an-phu-pagoda": {
+        "checksum": "ecbd91a745c66536e79f6538f154fa970589078a55cfd927796164e091a1cefe",
+        "size": 147_264,
+        "duration_sec": 19,
+    },
+    "vo-van-kiet-park": {
+        "checksum": "a81b4f78a7d7b4d61b325b64bd51706982c5d035ce8f2b52030ab95d05dc0fae",
+        "size": 157_440,
+        "duration_sec": 20,
+    },
+    "chanh-hung-park": {
+        "checksum": "659305fa305e020c846c34557e13faa4b1a470ecc506aff7f030627b87bfc789",
+        "size": 131_328,
+        "duration_sec": 17,
+    },
 }
 
 
@@ -317,6 +352,8 @@ def seed_catalog(session: Session):
         ("ARCHITECTURE", "Architecture"),
         ("CULTURAL", "Cultural Site"),
         ("RELIGIOUS", "Religious Site"),
+        ("EDUCATIONAL", "Educational Institution"),
+        ("PARK", "Park"),
     ]
     categories = {}
     for code, name in category_specs:
@@ -467,6 +504,94 @@ def seed_pois(session: Session, users, regions, categories):
             ["MARKET", "CULTURAL", "ARCHITECTURE"],
             "95883ce621f6a69b92b9ceb00c99e0e38d63e1c94c3495e23ad4b71758ef2014.jpg",
         ),
+        (
+            "nam-hai-church",
+            "Nam Hai Church",
+            "district-8",
+            "277 Pham Hung Street, Ward 4, District 8, Ho Chi Minh City",
+            "10.737322",
+            "106.671756",
+            "50.00",
+            ["RELIGIOUS", "CULTURAL"],
+            "f538018da81782f0591956bb007a9de865aa122b2de370c2817f25757190ed62.jpg",
+        ),
+        (
+            "saigon-university-main-campus",
+            "Saigon University - Main Campus",
+            "district-5",
+            "273 An Duong Vuong Street, Ward 3, District 5, Ho Chi Minh City",
+            "10.759719",
+            "106.682284",
+            "65.00",
+            ["EDUCATIONAL", "HISTORICAL", "ARCHITECTURE"],
+            "60905e8c080427b9e30e8b5351cdd7ae0392bb7fcf8ec8aa2f21e9c04e519f7b.jpg",
+        ),
+        (
+            "saigon-university-campus-1",
+            "Saigon University - Campus 1",
+            "district-3",
+            "105 Ba Huyen Thanh Quan Street, Ward 7, District 3, Ho Chi Minh City",
+            "10.779150",
+            "106.684130",
+            "50.00",
+            ["EDUCATIONAL"],
+            "c3f26ae36e3614640991c8a07eca29f72e4d4e99a1e5b6c3fb54f8657f33140a.jpg",
+        ),
+        (
+            "saigon-university-campus-2",
+            "Saigon University - Campus 2",
+            "district-1",
+            "4 Ton Duc Thang Street, Ben Nghe Ward, District 1, Ho Chi Minh City",
+            "10.782428",
+            "106.705750",
+            "50.00",
+            ["EDUCATIONAL"],
+            "b9e8a0d353a3142cd0f736d1cc9bdab387e2c5b6169262fb8a4eac089b1cbf86.jpg",
+        ),
+        (
+            "thien-lam-pagoda",
+            "Thien Lam Pagoda",
+            "district-8",
+            "306 Pham Hung Street, Ward 5, District 8, Ho Chi Minh City",
+            "10.740130",
+            "106.668910",
+            "50.00",
+            ["RELIGIOUS", "CULTURAL"],
+            "e211162d0acc4025d5bd3680045698bf1aa940760565dc15b8929c38ca78bdf5.jpg",
+        ),
+        (
+            "an-phu-pagoda",
+            "An Phu Pagoda",
+            "district-8",
+            "24 Chanh Hung Street, Ward 10, District 8, Ho Chi Minh City",
+            "10.742048",
+            "106.668894",
+            "50.00",
+            ["RELIGIOUS", "CULTURAL", "ARCHITECTURE", "HISTORICAL"],
+            "9a2a2b9169b7980fd4f93b9049e8724f5fb76ed9144c1fda61496cf20edf2730.jpg",
+        ),
+        (
+            "vo-van-kiet-park",
+            "Vo Van Kiet Park",
+            "district-5",
+            "1022 Vo Van Kiet Street, Ward 5, District 5, Ho Chi Minh City",
+            "10.750732",
+            "106.668793",
+            "70.00",
+            ["PARK", "CULTURAL"],
+            "d7737c01db68004a1fcccb52b082f9d6a5d69a47f0059707abf072f3d01c63da.jpg",
+        ),
+        (
+            "chanh-hung-park",
+            "Chanh Hung Park",
+            "district-8",
+            "Chanh Hung Ward, District 8, Ho Chi Minh City",
+            "10.735270",
+            "106.669050",
+            "70.00",
+            ["PARK", "CULTURAL"],
+            "c1288fa039d8a71b7e9a3910527550bacd3a8d4ca419df95906a29e3b581ec67.jpg",
+        ),
     ]
 
     pois = {}
@@ -532,6 +657,7 @@ def seed_pois(session: Session, users, regions, categories):
 
 def seed_content(session: Session, users, languages, pois):
     admin = users["admin@mnr.com"]
+    audio_base_url = get_settings().tts_audio_public_base_url.rstrip("/")
     content_specs = {
         "ben-thanh-market": {
             "en": (
@@ -697,6 +823,134 @@ def seed_content(session: Session, users, languages, pois):
                 "role of trade in the city's Chinese-Vietnamese community.",
             ),
         },
+        "nam-hai-church": {
+            "vi": (
+                "Khám phá Nhà thờ Nam Hải",
+                "Nhà thờ Nam Hải tọa lạc tại số 277 đường Phạm Hùng, gần khu vực "
+                "Tạ Quang Bửu của Quận 8. Giáo xứ được hình thành từ cộng đồng Công "
+                "giáo địa phương và nhận lễ Đức Mẹ Hồn Xác Lên Trời làm bổn mạng.",
+            ),
+            "en": (
+                "Discover Nam Hai Church",
+                "Nam Hai Church stands at 277 Pham Hung Street, near the Ta Quang "
+                "Buu area of District 8. The parish grew from the local Catholic "
+                "community and celebrates the Assumption of Mary as its patronal feast.",
+            ),
+            "ja": (
+                "ナムハイ教会を訪ねて",
+                "ナムハイ教会は8区のタ・クアン・ブウ通りに近いファム・フン通り277番地にあります。"
+                "地域のカトリック共同体とともに発展し、聖母被昇天を守護の祝日としています。",
+            ),
+            "ko": (
+                "남하이 성당 둘러보기",
+                "남하이 성당은 8군 따꽝브우 거리 인근 팜훙 거리 277번지에 있습니다. "
+                "지역 가톨릭 공동체와 함께 성장했으며 성모 승천 대축일을 본당 축일로 기념합니다.",
+            ),
+        },
+        "saigon-university-main-campus": {
+            "vi": (
+                "Tham quan cơ sở chính Đại học Sài Gòn",
+                "Cơ sở chính Đại học Sài Gòn nằm tại số 273 An Dương Vương, Quận 5. "
+                "Khuôn viên nổi bật với các dãy nhà có giá trị kiến trúc và lịch sử, "
+                "đồng thời là trung tâm đào tạo và quản lý chính của nhà trường.",
+            ),
+            "en": (
+                "Visit Saigon University Main Campus",
+                "Saigon University's main campus is located at 273 An Duong Vuong "
+                "Street in District 5. Its architecturally and historically notable "
+                "buildings form the university's principal academic and administrative hub.",
+            ),
+            "ja": (
+                "サイゴン大学本部キャンパスを訪ねて",
+                "サイゴン大学の本部キャンパスは5区アン・ズオン・ヴオン通り273番地にあります。"
+                "建築的・歴史的価値を持つ校舎が並び、大学の教育と運営の中心となっています。",
+            ),
+            "ko": (
+                "사이공대학교 본교 캠퍼스 방문",
+                "사이공대학교 본교는 5군 안즈엉브엉 거리 273번지에 있습니다. "
+                "건축적·역사적 가치가 있는 교사들이 자리하며 대학 교육과 행정의 중심 역할을 합니다.",
+            ),
+        },
+        "saigon-university-campus-1": {
+            "vi": (
+                "Khám phá Cơ sở 1 Đại học Sài Gòn",
+                "Cơ sở 1 Đại học Sài Gòn nằm tại số 105 Bà Huyện Thanh Quan, Quận 3. "
+                "Đây là một trong các địa điểm giảng dạy của trường, phục vụ học tập, "
+                "nghiên cứu và các hoạt động học thuật của sinh viên.",
+            ),
+            "en": (
+                "Discover Saigon University Campus 1",
+                "Saigon University Campus 1 is located at 105 Ba Huyen Thanh Quan "
+                "Street in District 3. It is one of the university's teaching sites, "
+                "supporting student learning, research, and academic activities.",
+            ),
+            "ja": (
+                "サイゴン大学第1キャンパスを訪ねて",
+                "サイゴン大学第1キャンパスは3区バー・フエン・タイン・クアン通り105番地にあります。"
+                "学生の学習、研究、学術活動を支える大学の教育拠点の一つです。",
+            ),
+            "ko": (
+                "사이공대학교 제1캠퍼스 둘러보기",
+                "사이공대학교 제1캠퍼스는 3군 바후옌타인꽌 거리 105번지에 있습니다. "
+                "학생의 학습과 연구, 다양한 학술 활동을 지원하는 교육 시설입니다.",
+            ),
+        },
+        "saigon-university-campus-2": {
+            "vi": (
+                "Khám phá Cơ sở 2 Đại học Sài Gòn",
+                "Cơ sở 2 Đại học Sài Gòn nằm tại số 4 Tôn Đức Thắng, Quận 1, gần bờ "
+                "sông Sài Gòn. Cơ sở phục vụ các chương trình đào tạo và cung cấp "
+                "không gian học tập cho giảng viên, sinh viên của trường.",
+            ),
+            "en": (
+                "Discover Saigon University Campus 2",
+                "Saigon University Campus 2 is located at 4 Ton Duc Thang Street in "
+                "District 1, near the Saigon River. The campus supports academic "
+                "programs and provides learning spaces for university staff and students.",
+            ),
+            "ja": (
+                "サイゴン大学第2キャンパスを訪ねて",
+                "サイゴン大学第2キャンパスはサイゴン川に近い1区トン・ドゥック・タン通り4番地にあります。"
+                "教育課程を支え、教職員と学生に学習の場を提供しています。",
+            ),
+            "ko": (
+                "사이공대학교 제2캠퍼스 둘러보기",
+                "사이공대학교 제2캠퍼스는 사이공강 인근 1군 똔득탕 거리 4번지에 있습니다. "
+                "교육 과정을 운영하고 교직원과 학생에게 학습 공간을 제공합니다.",
+            ),
+        },
+        "thien-lam-pagoda": {
+            "en": (
+                "Visit Thien Lam Pagoda",
+                "Thien Lam Pagoda is a Buddhist place of worship on Pham Hung "
+                "Street in District 8. Its calm religious setting offers visitors "
+                "a place for reflection amid the surrounding urban neighborhood.",
+            ),
+        },
+        "an-phu-pagoda": {
+            "en": (
+                "Discover An Phu Pagoda",
+                "An Phu Pagoda, also known as the Ceramic Pagoda, was founded in "
+                "1847. Its surfaces are decorated with carefully assembled ceramic "
+                "fragments, creating one of District 8's distinctive sacred spaces.",
+            ),
+        },
+        "vo-van-kiet-park": {
+            "en": (
+                "Explore Vo Van Kiet Park",
+                "Vo Van Kiet Park is a public green space beside Vo Van Kiet "
+                "Boulevard and the Tau Hu Canal. Its paths and open areas provide "
+                "a convenient setting for walking, exercise, and neighborhood recreation.",
+            ),
+        },
+        "chanh-hung-park": {
+            "en": (
+                "Explore Chanh Hung Park",
+                "Chanh Hung Park is a neighborhood green space in the former "
+                "District 8 area. Its trees and open paths provide nearby residents "
+                "with a place for walking, light exercise, and everyday recreation.",
+            ),
+        },
     }
 
     # Tạo bản nháp version 1 cho từng ngôn ngữ được khai báo của mỗi POI.
@@ -731,6 +985,50 @@ def seed_content(session: Session, users, languages, pois):
             if content.content_status == "DRAFT":
                 content.narration_title = title
                 content.narration_script = script
+
+            audio_spec = ACTIVE_DEMO_AUDIO.get(seed_key)
+            if language_code != "en" or audio_spec is None:
+                continue
+
+            # Demo POI cần narration đã publish để API public và offline package
+            # có thể sử dụng ngay. Metadata approved vẫn được giữ đầy đủ.
+            if content.content_status == "DRAFT":
+                content.content_status = "PUBLISHED"
+                content.approved_by = admin.id
+                content.published_by = admin.id
+                content.approved_at = content.created_at + timedelta(hours=1)
+                content.published_at = content.created_at + timedelta(hours=2)
+
+            audio = session.scalar(
+                select(ContentAudio).where(ContentAudio.poi_content_id == content.id)
+            )
+            if audio is None:
+                checksum = audio_spec["checksum"]
+                audio_created_at = content.created_at + timedelta(hours=2)
+                audio = ContentAudio(
+                    id=seed_id(
+                        ContentAudio,
+                        {"poi_content_id": content.id},
+                        {"created_at": audio_created_at},
+                    ),
+                    poi_content_id=content.id,
+                    audio_url=f"{audio_base_url}/{checksum}.mp3",
+                    audio_size=audio_spec["size"],
+                    audio_source_type="TTS",
+                    audio_duration_sec=audio_spec["duration_sec"],
+                    audio_mime_type="audio/mpeg",
+                    audio_checksum_sha256=checksum,
+                    created_at=audio_created_at,
+                    last_updated_at=audio_created_at,
+                )
+                session.add(audio)
+
+            # Không bật lại POI nếu quản trị viên đã đưa English content ra khỏi
+            # trạng thái phân phối trong một lần sử dụng sau seed.
+            if content.content_status == "PUBLISHED":
+                poi.poi_status = "ACTIVE"
+                poi.last_updated_by = admin.id
+                poi.last_updated_at = content.published_at or SEED_TIME
 
 
 def remove_unreferenced_legacy_catalog(session: Session) -> None:
