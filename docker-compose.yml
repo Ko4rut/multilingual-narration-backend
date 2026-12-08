@@ -82,7 +82,12 @@ services:
   offline-worker:
     <<: *backend
     profiles: ["api"]
-    command: ["python", "-m", "scripts.offline_worker"]
+    command:
+      - sh
+      - -ec
+      - |
+        cp --no-clobber /app/bundled-assets/tts-audio/* /app/assets/audio/tts/
+        exec python -m scripts.offline_worker
     volumes:
       - offline-manifests:/var/lib/mnr/offline-manifests
       - tts-audio:/app/assets/audio/tts
@@ -103,6 +108,7 @@ services:
       - -ec
       - |
         cp --no-clobber /app/seed-assets/poi-images/* /app/assets/images/pois/
+        cp --no-clobber /app/bundled-assets/tts-audio/* /app/assets/audio/tts/
         exec uvicorn app.main:app --host 0.0.0.0 --port 8000
     volumes:
       - offline-manifests:/var/lib/mnr/offline-manifests
