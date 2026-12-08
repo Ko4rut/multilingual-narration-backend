@@ -224,7 +224,7 @@ On a **fresh empty database**, the seed creates the following baseline:
   categories. Nam Hai Church, Saigon University - Main Campus, Thien Lam
   Pagoda, An Phu Pagoda, Vo Van Kiet Park and Chanh Hung Park are ready-to-demo
   `ACTIVE`; the remaining POIs are `INACTIVE`.
-- 44 narration records (version 1). The six ready-to-demo POIs have English
+- 45 narration records (version 1). The six ready-to-demo POIs have English
   `PUBLISHED` content with approval metadata and bundled TTS audio; the other
   narration records remain `DRAFT`.
 - No login sessions, listening history, offline packages, offline package
