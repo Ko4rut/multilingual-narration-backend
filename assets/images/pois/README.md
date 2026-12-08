@@ -18,6 +18,15 @@ its SHA-256 digest so the filename and `image_checksum_sha256` stay aligned.
 | Landmark 81 | [Landmark 81](https://commons.wikimedia.org/wiki/File:Landmark_81.png) | Phucduongqb | CC BY-SA 4.0 |
 | Giac Lam Pagoda | [Chua Giac Lam Gate](https://commons.wikimedia.org/wiki/File:Chua_Giac_Lam_Gate.JPG) | Dragfyre | CC BY-SA 3.0 |
 | Binh Tay Market | [Binh Tay Market, Ho Chi Minh City, Vietnam](https://commons.wikimedia.org/wiki/File:Binh_Tay_Market,_Ho_Chi_Minh_City,_Vietnam(26152580364).jpg) | senngokujidai4434 | CC BY 2.0 |
+| Nam Hai Church | [Nhà thờ Nam Hải](https://commons.wikimedia.org/wiki/File:Nh%C3%A0_th%E1%BB%9D_Nam_H%E1%BA%A3i.jpg) | Akira2112 | CC BY 4.0 |
+| Saigon University - Main Campus | [Truongdaihocsaigon](https://commons.wikimedia.org/wiki/File:Truongdaihocsaigon.jpg) | Chinhsuathongtin | CC BY-SA 4.0 |
+| Saigon University - Campus 1 | [Saigon University August 16, 2018 1](https://commons.wikimedia.org/wiki/File:Saigon_University_August_16,_2018_1.jpg) | Damian Vo | CC BY-SA 4.0 |
+| Saigon University - Campus 2 | [Saigon University campus 2](https://commons.wikimedia.org/wiki/File:Saigon_University_campus_2_(20230705_1527).jpg) | Syced | CC0 1.0 |
+| Thien Lam Pagoda | [Phật Sự Online article image](https://phatsuonline.vn/tp-hcm-chua-thien-lam-cung-duong-chu-tang-ni-cau-sieu-mua-vu-lan-59) | Ngọc Hằng / Phật Sự Online | Source attribution; demo seed only |
+| An Phu Pagoda | [Chùa An Phú (49357543973)](https://commons.wikimedia.org/wiki/File:Ch%C3%B9a_An_Ph%C3%BA_(49357543973).jpg) | Martin Lewison | CC BY 2.0 |
+| Vo Van Kiet Park | [Trip.com location image](https://au.trip.com/travel-guide/attraction/ho-chi-minh-city/cng-vin-v-vn-kit-136796282) | Trip.com contributor | Source attribution; demo seed only |
+| Chanh Hung Park | [Chanh Hung area on Pham Hung Street](https://commons.wikimedia.org/wiki/File:Cau_Chanh_hung,_duong_Pham_hung,ph%C6%B0%E1%BB%9Dng_10,_Qu%E1%BA%ADn_8,_TPHCM,_Vi%E1%BB%87t_Nam_-_panoramio.jpg) | trungydang | CC BY 3.0 |
 
-The checked-in files are 1,280-pixel Wikimedia thumbnails. No other image
-transformations were applied.
+Wikimedia photographs are checked in at their original size when smaller than
+1,280 pixels, otherwise as 1,280-pixel thumbnails. No other image transformations
+were applied.
