@@ -21,15 +21,15 @@ The bootstrap migration implements the ERD using singular `snake_case` table nam
 - Content: `point_of_interest`, `poi_category`,
   `poi_category_mapping`, `poi_content`, `content_audio`
 - Catalog and activity: `region`, `language`, `listening_history`
-- Offline and audit: `offline_package`, `offline_package_item`, `audit_log`
+- Offline: `offline_package`, `offline_package_item`
 
 The ERD label `content_vesion` is normalized to `content_version`, matching
 `offline_package_item.content_version`. Coordinates and radius use `NUMERIC`;
-timestamps are timezone-aware; audit snapshots use PostgreSQL `JSONB`.
+timestamps are timezone-aware.
 
 Revision `0002_align_identifier_types` upgrades existing databases in place:
-business identifiers and their foreign keys become `VARCHAR(50)`. Only audit-log
-primary keys and listening installation IDs remain PostgreSQL `UUID`. Existing
+business identifiers and their foreign keys become `VARCHAR(50)`. Listening
+installation IDs remain PostgreSQL `UUID`. Existing
 numeric IDs are converted to the documented prefixes and date formats. Because
 new string/UUID identifiers cannot be mapped safely back to the old integer
 sequences, this revision intentionally has no destructive downgrade.
@@ -227,8 +227,8 @@ On a **fresh empty database**, the seed creates the following baseline:
 - 45 narration records (version 1). The six ready-to-demo POIs have English
   `PUBLISHED` content with approval metadata and bundled TTS audio; the other
   narration records remain `DRAFT`.
-- No login sessions, listening history, offline packages, offline package
-  items or audit logs. These records arise from actual use.
+- No login sessions, listening history, offline packages or offline package
+  items. These records arise from actual use.
 
 Each POI references a checksum-named image included under `assets/images/pois`;
 its QR payload is `mnr://pois/{poi_id}`. The six demo audio files are bundled
@@ -283,7 +283,6 @@ app/
     poi/                  POIs, category mappings, multilingual content and audio
     listening/            Listening history
     offline/              Offline packages and package items
-    audit/                Administrative audit log
   models.py               ORM registry for Alembic
   db.py                   Compatibility facade for migrations and seed
 ```
@@ -350,7 +349,8 @@ are available under `/api/v1/admin/poi-contents`, audio metadata under
 `GET /api/v1/pois/{poi_id}/narration`. Apply `0006_poi_content_audio` for narration
 and audio constraints. Publish tự sinh MP3 bằng gTTS khi chưa có audio, lưu trên
 persistent local volume và phục vụ qua `/api/v1/assets/audio`; production object
-storage, offline rebuild và audit integration vẫn còn chờ. Frontend callers phải
+storage production vẫn còn chờ. Offline rebuild đã được nối với các thay đổi POI,
+content và audio. Frontend callers phải
 đọc danh sách phân trang từ trường `items` và dùng
 `total` để tính tổng số trang.
 
