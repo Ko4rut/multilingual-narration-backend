@@ -400,7 +400,7 @@ the requested region and optional category, with exactly the requested
 SUPPORTED language, PUBLISHED narration and valid audio **metadata**.
 It inserts a new logical `offline_package` and its `offline_package_item`
 membership in **one service-owned transaction**. It returns deterministic
-UTF-8 manifest JSON bytes with POI/narration/audio/image metadata.
+UTF-8 manifest JSON bytes with POI/category/narration/audio/image metadata.
 
 This is an internal staging service, **not an HTTP API or a live download**.
 It intentionally leaves the package `BUILDING` with no manifest URL/checksum
@@ -431,8 +431,8 @@ reads and validates the **immutable published manifest bytes** against
 POI/content/audio data for the same filters. It compares canonical item
 contents, excluding only `generated_at` and `package_version`, and
 returns POI IDs added/removed/updated plus asset URLs whose checksums are
-not present in the previous manifest. Changing coordinates, title, script,
-audio URL/checksum, or POI eligibility is detected even when item IDs are
+not present in the previous manifest. Changing coordinates, categories, title,
+script, audio URL/checksum, or POI eligibility is detected even when item IDs are
 unchanged. An unchanged snapshot produces no manifest and no version bump.
 No extra SHA columns or database tables are needed.
 
