@@ -1,7 +1,6 @@
 """ORM registry used by Alembic and compatibility imports."""
 
 from app.core.database import Base
-from app.domains.audit.models import AuditLog
 from app.domains.catalog.models import Language, PoiCategory, Region
 from app.domains.identity.models import (
     Action,
@@ -44,5 +43,4 @@ __all__ = [
     "OfflinePackageItem",
     "OfflineBuildRequest",
     "OfflinePackageRelease",
-    "AuditLog",
 ]

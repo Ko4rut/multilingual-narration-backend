@@ -950,6 +950,12 @@ def seed_content(session: Session, users, languages, pois):
                 "District 8 area. Its trees and open paths provide nearby residents "
                 "with a place for walking, light exercise, and everyday recreation.",
             ),
+            "vi": (
+                "Khám phá Công viên Chánh Hưng",
+                "Công viên Chánh Hưng là không gian xanh trong khu dân cư thuộc "
+                "khu vực Quận 8 trước đây. Cây xanh và các lối đi thoáng đãng tạo "
+                "điều kiện để người dân đi bộ, tập thể dục nhẹ và vui chơi hằng ngày.",
+            ),
         },
     }
 

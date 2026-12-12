@@ -91,7 +91,7 @@ Tất cả route dưới đây yêu cầu Bearer token hợp lệ và permission
 | GET | `/permissions` | `read` | Permission catalog để cấu hình role |
 
 Không cung cấp hard-delete cho manager user hoặc role. Tài khoản được vô hiệu hóa
-bằng trạng thái `INACTIVE` để giữ quan hệ dữ liệu và audit history.
+bằng trạng thái `INACTIVE` để giữ nguyên các quan hệ dữ liệu lịch sử.
 
 ## Chưa triển khai
 

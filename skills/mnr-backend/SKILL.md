@@ -22,7 +22,6 @@ working-tree diff to distinguish existing edits. Consult README for runtime setu
 | `identity` | ManagementUser, Role, RolePermission, Permission, Action, ManagementFunction |
 | `listening` | ListeningHistory; playback events and analytics |
 | `offline` | OfflinePackage; optional package use case |
-| `audit` | AuditLog; administrative change history |
 
 At skeleton creation, only health and POI list/detail endpoints were implemented.
 Check current source before assuming that remains true. A model or empty file is
