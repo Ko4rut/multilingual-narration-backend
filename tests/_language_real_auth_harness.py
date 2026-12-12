@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from secrets import token_hex, token_urlsafe
+from threading import Barrier
+from unittest.mock import patch
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -33,6 +36,7 @@ os.environ["AUTH_COOKIE_SECURE"] = "false"
 from fastapi.testclient import TestClient
 
 from app.domains.catalog.models import Language
+from app.domains.catalog.repositories.language import LanguageRepository
 from app.domains.identity.models.action import ActionModel
 from app.domains.identity.models.management_function import ManagementFunctionModel
 from app.domains.identity.models.manager_user import ManagerUserModel, ManagerUserStatus
@@ -61,6 +65,7 @@ def run() -> None:
     language_id: str | None = None
     created_language_id: str | None = None
     test_language_code: str | None = None
+    race_names = (f"Zaza Full Stack {suffix}", f"Zaza Concurrent {suffix}")
     engine = create_engine(database_url, pool_pre_ping=True)
 
     def grant(action_name: str) -> None:
@@ -182,7 +187,7 @@ def run() -> None:
 
             payload = {
                 "language_code": test_language_code,
-                "language_name": f"Zaza Full Stack {suffix}",
+                "language_name": race_names[0],
                 "language_status": "SUPPORTED",
             }
             create_denied = client.post(
@@ -192,14 +197,38 @@ def run() -> None:
             )
             assert create_denied.status_code == 403
             grant("create")
-            create_allowed = client.post(
-                "/api/v1/admin/catalog/languages",
-                headers=headers,
-                json=payload,
-            )
-            assert create_allowed.status_code == 201
-            language_id = create_allowed.json()["id"]
+
+            barrier = Barrier(2)
+            get_conflict = LanguageRepository.get_conflict
+
+            def check_before_insert(repository, **criteria):
+                conflict = get_conflict(repository, **criteria)
+                # Both transactions have queried the same unused code before inserting.
+                barrier.wait(timeout=10)
+                assert conflict is None
+                return conflict
+
+            def create_with_name(name):
+                return client.post(
+                    "/api/v1/admin/catalog/languages",
+                    headers=headers,
+                    json={**payload, "language_name": name},
+                )
+
+            with patch.object(LanguageRepository, "get_conflict", check_before_insert):
+                with ThreadPoolExecutor(max_workers=2) as executor:
+                    created = list(executor.map(create_with_name, race_names))
+
+            assert sorted(response.status_code for response in created) == [201, 409]
+            success = next(response for response in created if response.status_code == 201)
+            language_id = success.json()["id"]
             created_language_id = language_id
+            with Session(engine) as session:
+                stored_ids = list(session.scalars(
+                    select(Language.id).where(Language.language_code == test_language_code)
+                ))
+            assert stored_ids == [language_id]
+            print("concurrent_create=201_and_409_one_row")
 
             duplicate = client.post(
                 "/api/v1/admin/catalog/languages",
@@ -256,6 +285,12 @@ def run() -> None:
         with Session(engine) as session, session.begin():
             if language_id is not None:
                 session.execute(delete(Language).where(Language.id == language_id))
+            if test_language_code is not None:
+                # Clean up only rows owned by this race, even when its assertion fails.
+                session.execute(delete(Language).where(
+                    Language.language_code == test_language_code,
+                    Language.language_name.in_(race_names),
+                ))
             session.execute(
                 delete(RolePermissionModel).where(
                     RolePermissionModel.role_id == role_id
