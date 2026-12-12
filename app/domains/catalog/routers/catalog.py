@@ -87,6 +87,7 @@ def list_categories(
     "/languages",
     response_model=list[LanguageRead],
     summary="List supported languages",
+    description="Returns only SUPPORTED languages, ordered by ID.",
     tags=["Language (Public)"],
 )
 def list_supported_languages(
@@ -99,6 +100,7 @@ def list_supported_languages(
     "/languages",
     response_model=list[LanguageRead],
     summary="List languages",
+    description="Returns all languages, including UNSUPPORTED entries, ordered by ID.",
     tags=["Language"],
     dependencies=[Depends(require_language_read)],
 )
@@ -128,6 +130,7 @@ def create_language(
     "/languages/{language_id}",
     response_model=LanguageRead,
     summary="Update a language",
+    description="Updates the language name, status, or both. The ISO code cannot be changed.",
     tags=["Language"],
     dependencies=[Depends(require_language_update)],
 )
