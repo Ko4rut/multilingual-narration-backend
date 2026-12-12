@@ -1,12 +1,25 @@
-from typing import Self
+from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator,
+)
 
 from app.domains.catalog.models.language import LanguageStatus
 from app.domains.catalog.utils import (
     normalize_language_code,
     normalize_language_name,
 )
+
+
+def _normalize_language_name_input(value: object) -> object:
+    if isinstance(value, str):
+        return normalize_language_name(value)
+    return value
+
+
+LanguageName = Annotated[
+    str, BeforeValidator(_normalize_language_name_input), Field(max_length=100),
+]
 
 
 class LanguageRead(BaseModel):
@@ -20,17 +33,16 @@ class LanguageRead(BaseModel):
 
 class LanguageCreate(BaseModel):
     language_code: str = Field(max_length=10)
-    language_name: str = Field(max_length=100)
+    language_name: LanguageName
     language_status: LanguageStatus
 
     _normalize_code = field_validator("language_code")(normalize_language_code)
-    _normalize_name = field_validator("language_name")(normalize_language_name)
 
 
 class LanguageUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    language_name: str | None = Field(default=None, max_length=100)
+    language_name: LanguageName | None = None
     language_status: LanguageStatus | None = None
 
     @field_validator("language_name")
@@ -38,7 +50,7 @@ class LanguageUpdate(BaseModel):
     def validate_name(cls, value: str | None) -> str:
         if value is None:
             raise ValueError("language_name must not be null")
-        return normalize_language_name(value)
+        return value
 
     @field_validator("language_status")
     @classmethod

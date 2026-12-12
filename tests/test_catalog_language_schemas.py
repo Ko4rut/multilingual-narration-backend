@@ -1,7 +1,22 @@
 import pytest
 from pydantic import ValidationError
 
-from app.domains.catalog.schemas import LanguageCreate
+from app.domains.catalog.schemas import LanguageCreate, LanguageUpdate
+
+
+@pytest.mark.parametrize(
+    ("schema", "fields"),
+    [
+        (LanguageCreate, {"language_code": "de", "language_status": "SUPPORTED"}),
+        (LanguageUpdate, {}),
+    ],
+)
+def test_language_name_length_is_checked_after_trimming(schema, fields):
+    name = "a" * 100
+    assert schema(language_name=f" {name} ", **fields).language_name == name
+
+    with pytest.raises(ValidationError):
+        schema(language_name=f" {name}a ", **fields)
 
 
 @pytest.mark.parametrize("code", ["ger", "deu", "fre", "fra", "chi", "zho"])
