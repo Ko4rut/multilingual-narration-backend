@@ -141,7 +141,7 @@ class CatalogService:
                 self.language_repository.add(language)
                 self.session.flush()
         except IntegrityError as exc:
-            self._translate_integrity_error(exc)
+            self._translate_language_integrity_error(exc)
         return language
 
     def _require_language(self, language_id: str) -> Language:
@@ -169,7 +169,7 @@ class CatalogService:
                     language.language_status = language_status
                 self.session.flush()
         except IntegrityError as exc:
-            self._translate_integrity_error(exc)
+            self._translate_language_integrity_error(exc)
         return language
 
     def _require_available_language(
@@ -186,7 +186,7 @@ class CatalogService:
         ) is not None:
             raise LanguageAlreadyExists("Language code or name already exists")
 
-    def _translate_integrity_error(self, exc: IntegrityError) -> None:
+    def _translate_language_integrity_error(self, exc: IntegrityError) -> None:
         constraint = get_constraint_name(exc)
         if constraint in {"language_language_code_key", "language_language_name_key"}:
             raise LanguageAlreadyExists("Language code or name already exists") from exc
