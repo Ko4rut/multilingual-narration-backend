@@ -72,3 +72,23 @@ def test_update_missing_language_is_not_found():
         build_service(RepositoryStub()).update_language(
             "lang-missing", language_name="New name"
         )
+
+
+def test_update_duplicate_language_name_preserves_name_and_status():
+    repository = RepositoryStub()
+    repository.record = SimpleNamespace(
+        id="lang-12345678",
+        language_name="Japanese",
+        language_status=LanguageStatus.SUPPORTED,
+    )
+    repository.conflict = SimpleNamespace(id="lang-87654321", language_name="English")
+
+    with pytest.raises(LanguageAlreadyExists):
+        build_service(repository).update_language(
+            repository.record.id,
+            language_name="English",
+            language_status=LanguageStatus.UNSUPPORTED,
+        )
+
+    assert repository.record.language_name == "Japanese"
+    assert repository.record.language_status == LanguageStatus.SUPPORTED
