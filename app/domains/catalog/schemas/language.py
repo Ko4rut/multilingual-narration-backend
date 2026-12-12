@@ -28,6 +28,8 @@ class LanguageCreate(BaseModel):
 
 
 class LanguageUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     language_name: str | None = Field(default=None, max_length=100)
     language_status: LanguageStatus | None = None
 
