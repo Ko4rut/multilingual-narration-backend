@@ -325,14 +325,8 @@ Implemented HTTP endpoints:
   referenced categories cannot be deleted. See
   [Category Management API](docs/category-management-api.md).
 
-- `GET /api/v1/catalog/languages` returns supported languages ordered by ID
-- `/api/v1/admin/catalog/languages` provides permission-protected language
-  list/create/update operations. Languages are retired with `UNSUPPORTED` rather
-  than hard-deleted.
-
-Language codes retain a database format check for two or three lowercase letters.
-The backend additionally validates that submitted codes really belong to ISO
-639-1 or ISO 639-2 (including bibliographic and terminology variants).
+- Language catalog and administration are described in
+  [Language Management API](#language-management-api).
 - `GET /api/v1/pois?offset=0&limit=20` trả
   `{items, total, offset, limit}`; mỗi item có `categories` chứa ID, tên và mã
   của toàn bộ danh mục được gán cho POI.
@@ -390,6 +384,29 @@ rolling period based on session start time; active POIs are counted at present.
 Daily and hourly grouping use Asia/Ho_Chi_Minh, with ISO weekdays 1–7 and
 hours 0–23. Empty heatmap and hourly buckets are zero-filled. POIs with
 historical sessions remain eligible even if currently inactive.
+
+### Language Management API
+
+| Endpoint | Permission | Request and result |
+| --- | --- | --- |
+| `GET /api/v1/catalog/languages` | Public | `200`, lists only `SUPPORTED` languages by ID. |
+| `GET /api/v1/admin/catalog/languages` | `Language Management/read` | `200`, lists all languages by ID. |
+| `POST /api/v1/admin/catalog/languages` | `Language Management/create` | Requires `language_code`, `language_name`, and `language_status`. Returns `201` with the server-generated ID and the saved language. |
+| `PATCH /api/v1/admin/catalog/languages/{language_id}` | `Language Management/update` | Accepts `language_name`, `language_status`, or both. Returns `200` with the saved language. |
+
+List endpoints return arrays without pagination. Admin requests require a
+Bearer access token. Set `language_status` to `UNSUPPORTED` to retire a
+language while keeping its existing data. There is no hard-delete endpoint.
+
+On create, the API trims and lowercases the code, then verifies that it belongs
+to ISO 639-1 or ISO 639-2 (including bibliographic and terminology variants).
+Names must have 1–100 characters after trimming. The valid statuses are
+`SUPPORTED` and `UNSUPPORTED`.
+
+An existing name or code returns `409`. Invalid fields, including a
+client-supplied `id` on create or a `language_code` on update, return `422`.
+An empty PATCH or a `null` value also returns `422`. Updating an unknown
+language returns `404`.
 
 ## Group 3 — first-build offline package staging
 
