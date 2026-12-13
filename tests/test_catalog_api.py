@@ -148,9 +148,22 @@ def test_admin_language_list_returns_empty_array(catalog_client_factory):
     assert response.json() == []
 
 
-def test_admin_languages_requires_authentication(catalog_client_factory):
+@pytest.mark.parametrize(
+    ("method", "suffix", "body"),
+    [
+        ("GET", "", None),
+        (
+            "POST",
+            "",
+            {"language_code": "en", "language_name": "English", "language_status": "SUPPORTED"},
+        ),
+        ("PATCH", "/lang-12345678", {"language_name": "Modern English"}),
+    ],
+)
+def test_admin_languages_requires_authentication(catalog_client_factory, method, suffix, body):
     with catalog_client_factory() as client:
-        response = client.get("/api/v1/admin/catalog/languages")
+        response = client.request(method, f"/api/v1/admin/catalog/languages{suffix}", json=body)
+
     assert response.status_code == 401
 
 
