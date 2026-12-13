@@ -64,7 +64,7 @@ def run() -> None:
     password = token_urlsafe(24)
     language_id: str | None = None
     created_language_id: str | None = None
-    test_language_code: str | None = None
+    test_language_codes: list[str] = []
     race_names = (f"Zaza Full Stack {suffix}", f"Zaza Concurrent {suffix}")
     engine = create_engine(database_url, pool_pre_ping=True)
 
@@ -97,12 +97,12 @@ def run() -> None:
                     )
                 )
             )
-            test_language_code = next(
-                (code for code in TEST_LANGUAGE_CODES if code not in existing_codes),
-                None,
-            )
-            if test_language_code is None:
-                raise RuntimeError("isolated database has no free Language test code")
+            test_language_codes = [
+                code for code in TEST_LANGUAGE_CODES if code not in existing_codes
+            ][:2]
+            if len(test_language_codes) != 2:
+                raise RuntimeError("isolated database needs two free Language test codes")
+            test_language_code, alternate_language_code = test_language_codes
 
             actions = {
                 action.name: action
@@ -241,6 +241,23 @@ def run() -> None:
             )
             assert duplicate.status_code == 409
 
+            duplicate_name = client.post(
+                "/api/v1/admin/catalog/languages",
+                headers=headers,
+                json={
+                    **payload,
+                    "language_code": alternate_language_code,
+                    "language_name": success.json()["language_name"],
+                },
+            )
+            assert duplicate_name.status_code == 409
+            with Session(engine) as session:
+                stored_ids = list(session.scalars(
+                    select(Language.id).where(Language.language_code.in_(test_language_codes))
+                ))
+            assert stored_ids == [language_id]
+            print("duplicate_name=409_one_row")
+
             public_supported = client.get("/api/v1/catalog/languages")
             assert public_supported.status_code == 200
             assert any(
@@ -305,10 +322,10 @@ def run() -> None:
         with Session(engine) as session, session.begin():
             if language_id is not None:
                 session.execute(delete(Language).where(Language.id == language_id))
-            if test_language_code is not None:
-                # Clean up only rows owned by this race, even when its assertion fails.
+            if test_language_codes:
+                # Clean up test-specific rows even when a create assertion fails.
                 session.execute(delete(Language).where(
-                    Language.language_code == test_language_code,
+                    Language.language_code.in_(test_language_codes),
                     Language.language_name.in_(race_names),
                 ))
             session.execute(
