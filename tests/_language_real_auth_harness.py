@@ -63,7 +63,8 @@ def run() -> None:
     email = f"language-{suffix}@test.invalid"
     password = token_urlsafe(24)
     language_id: str | None = None
-    created_language_id: str | None = None
+    alternate_language_id: str | None = None
+    alternate_language_name = f"Disabled Language {suffix}"
     test_language_codes: list[str] = []
     race_names = (f"Zaza Full Stack {suffix}", f"Zaza Concurrent {suffix}")
     engine = create_engine(database_url, pool_pre_ping=True)
@@ -222,7 +223,6 @@ def run() -> None:
             assert sorted(response.status_code for response in created) == [201, 409]
             success = next(response for response in created if response.status_code == 201)
             language_id = success.json()["id"]
-            created_language_id = language_id
             with Session(engine) as session:
                 stored_ids = list(session.scalars(
                     select(Language.id).where(Language.language_code == test_language_code)
@@ -264,6 +264,29 @@ def run() -> None:
                 row["id"] == language_id for row in public_supported.json()
             )
             print("create=403_then_201")
+
+            alternate_created = client.post(
+                "/api/v1/admin/catalog/languages",
+                headers=headers,
+                json={
+                    "language_code": alternate_language_code,
+                    "language_name": alternate_language_name,
+                    "language_status": "UNSUPPORTED",
+                },
+            )
+            assert alternate_created.status_code == 201
+            alternate_language = alternate_created.json()
+            assert alternate_language["language_code"] == alternate_language_code
+            assert alternate_language["language_name"] == alternate_language_name
+            alternate_language_id = alternate_language["id"]
+            assert alternate_language["language_status"] == "UNSUPPORTED"
+            admin_languages = client.get("/api/v1/admin/catalog/languages", headers=headers)
+            assert admin_languages.status_code == 200
+            assert alternate_language in admin_languages.json()
+            public_languages = client.get("/api/v1/catalog/languages")
+            assert public_languages.status_code == 200
+            assert all(row["id"] != alternate_language_id for row in public_languages.json())
+            print("create_unsupported=201_admin_only")
 
             update_denied = client.patch(
                 f"/api/v1/admin/catalog/languages/{language_id}",
@@ -320,13 +343,16 @@ def run() -> None:
             print("delete=405")
     finally:
         with Session(engine) as session, session.begin():
-            if language_id is not None:
-                session.execute(delete(Language).where(Language.id == language_id))
+            language_ids = [
+                value for value in (language_id, alternate_language_id) if value is not None
+            ]
+            if language_ids:
+                session.execute(delete(Language).where(Language.id.in_(language_ids)))
             if test_language_codes:
                 # Clean up test-specific rows even when a create assertion fails.
                 session.execute(delete(Language).where(
                     Language.language_code.in_(test_language_codes),
-                    Language.language_name.in_(race_names),
+                    Language.language_name.in_((*race_names, alternate_language_name)),
                 ))
             session.execute(
                 delete(RolePermissionModel).where(
@@ -359,8 +385,7 @@ def run() -> None:
                 session.get(PermissionModel, permission_id) is None
                 for permission_id in permission_ids.values()
             )
-            if created_language_id is not None:
-                assert session.get(Language, created_language_id) is None
+            assert all(session.get(Language, value) is None for value in language_ids)
         print("cleanup=ok")
         engine.dispose()
 
