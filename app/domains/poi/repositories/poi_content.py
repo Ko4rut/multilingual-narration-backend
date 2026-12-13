@@ -12,7 +12,7 @@ class PoiContentRepository:
         self.session = session
 
     def get_published_english_contents(self, poi_ids: list[str]) -> dict[str, str]:
-        # Lấy các POI content tiếng Anh đã được publish; trả về dict {poi_id: content_id}.
+        # Lấy các POI content tiếng Anh đã được publish; trả về dict {content_id: poi_id}.
         statement = (
             select(PoiContent.id, PoiContent.poi_id)
             .join(Language, Language.id == PoiContent.language_id)

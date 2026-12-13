@@ -97,7 +97,7 @@ def test_list_categories_is_public_and_returns_declared_fields_in_order(
     ]
 
 
-@pytest.mark.parametrize("path", ["regions", "categories"])
+@pytest.mark.parametrize("path", ["regions", "categories", "languages"])
 def test_catalog_list_returns_empty_array(catalog_client_factory, path):
     with catalog_client_factory() as client:
         response = client.get(f"/api/v1/catalog/{path}")
@@ -138,9 +138,32 @@ def test_public_languages_returns_only_supported_without_token(catalog_client_fa
     ]
 
 
-def test_admin_languages_requires_authentication(catalog_client_factory):
+def test_admin_language_list_returns_empty_array(catalog_client_factory):
     with catalog_client_factory() as client:
-        response = client.get("/api/v1/admin/catalog/languages")
+        response = client.get(
+            "/api/v1/admin/catalog/languages", headers={"Authorization": "Bearer token"}
+        )
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+@pytest.mark.parametrize(
+    ("method", "suffix", "body"),
+    [
+        ("GET", "", None),
+        (
+            "POST",
+            "",
+            {"language_code": "en", "language_name": "English", "language_status": "SUPPORTED"},
+        ),
+        ("PATCH", "/lang-12345678", {"language_name": "Modern English"}),
+    ],
+)
+def test_admin_languages_requires_authentication(catalog_client_factory, method, suffix, body):
+    with catalog_client_factory() as client:
+        response = client.request(method, f"/api/v1/admin/catalog/languages{suffix}", json=body)
+
     assert response.status_code == 401
 
 
@@ -188,7 +211,11 @@ def test_admin_language_management_contract(catalog_client_factory):
         created = client.post(
             "/api/v1/admin/catalog/languages",
             headers=headers,
-            json={"language_code": " EN ", "language_name": " English ", "language_status": "SUPPORTED"},
+            json={
+                "language_code": "     EN     ",
+                "language_name": " English ",
+                "language_status": "SUPPORTED",
+            },
         )
         updated = client.patch(
             "/api/v1/admin/catalog/languages/lang-12345678",
@@ -209,13 +236,67 @@ def test_admin_language_management_contract(catalog_client_factory):
 
 
 @pytest.mark.parametrize(
+    ("method", "suffix", "expected"),
+    [
+        ("get", "", {"401", "403"}),
+        ("post", "", {"401", "403", "409"}),
+        ("patch", "/{language_id}", {"401", "403", "404", "409"}),
+    ],
+)
+def test_admin_language_openapi_documents_errors(catalog_client_factory, method, suffix, expected):
+    with catalog_client_factory() as client:
+        response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+    path = f"/api/v1/admin/catalog/languages{suffix}"
+    responses = response.json()["paths"][path][method]["responses"]
+    assert responses.keys() & {"401", "403", "404", "409"} == expected
+
+
+def test_language_patch_openapi_requires_at_least_one_non_null_field(catalog_client_factory):
+    with catalog_client_factory() as client:
+        response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+    openapi = response.json()
+    operation = openapi["paths"]["/api/v1/admin/catalog/languages/{language_id}"]["patch"]
+    request_schema = operation["requestBody"]["content"]["application/json"]["schema"]
+    model_name = request_schema["$ref"].rsplit("/", 1)[-1]
+    schema = openapi["components"]["schemas"][model_name]
+
+    assert schema["minProperties"] == 1
+    assert not schema.get("required")
+    assert set(schema["properties"]) == {"language_name", "language_status"}
+    assert schema["properties"]["language_name"]["type"] == "string"
+    status_ref = schema["properties"]["language_status"]["$ref"].rsplit("/", 1)[-1]
+    assert openapi["components"]["schemas"][status_ref]["type"] == "string"
+
+
+@pytest.mark.parametrize(
     ("method", "body"),
     [
         ("post", {"language_code": "cmn", "language_name": "Name", "language_status": "SUPPORTED"}),
         ("post", {"language_code": "en", "language_name": " ", "language_status": "SUPPORTED"}),
+        (
+            "post",
+            {"language_code": "en", "language_name": "Eng\x00lish", "language_status": "SUPPORTED"},
+        ),
+        (
+            "post",
+            {
+                "id": "lang-client-id",
+                "language_code": "en",
+                "language_name": "English",
+                "language_status": "SUPPORTED",
+            },
+        ),
         ("patch", {}),
         ("patch", {"language_name": None}),
+        ("patch", {"language_name": "Eng\x00lish"}),
+        ("patch", {"language_name": "Updated name", "language_status": None}),
+        ("patch", {"language_status": "ACTIVE"}),
         ("patch", {"language_code": "fr"}),
+        ("patch", {"language_name": "Updated name", "language_code": "fr"}),
     ],
 )
 def test_language_input_validation_returns_422(catalog_client_factory, method, body):
@@ -226,6 +307,26 @@ def test_language_input_validation_returns_422(catalog_client_factory, method, b
     with catalog_client_factory(service=LanguageServiceStub(), auth=auth) as client:
         response = getattr(client, method)(path, headers={"Authorization": "Bearer token"}, json=body)
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize("missing_field", ["language_code", "language_name", "language_status"])
+def test_create_language_requires_each_field(catalog_client_factory, missing_field):
+    payload = {
+        "language_code": "de",
+        "language_name": "Deutsch",
+        "language_status": "SUPPORTED",
+    }
+    del payload[missing_field]
+
+    with catalog_client_factory(service=LanguageServiceStub()) as client:
+        response = client.post(
+            "/api/v1/admin/catalog/languages",
+            headers={"Authorization": "Bearer token"},
+            json=payload,
+        )
+
+    assert response.status_code == 422
+    assert [error["loc"] for error in response.json()["detail"]] == [["body", missing_field]]
 
 
 @pytest.mark.parametrize(

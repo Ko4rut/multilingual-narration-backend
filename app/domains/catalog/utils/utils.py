@@ -37,6 +37,8 @@ def normalize_language_name(value: str) -> str:
     normalized = value.strip()
     if not normalized:
         raise ValueError("language_name must not be empty")
+    if "\x00" in normalized:
+        raise ValueError("language_name must not contain a NUL character")
     return normalized
 
 

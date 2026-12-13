@@ -324,14 +324,8 @@ Implemented HTTP endpoints:
   referenced categories cannot be deleted. See
   [Category Management API](docs/category-management-api.md).
 
-- `GET /api/v1/catalog/languages` returns supported languages ordered by ID
-- `/api/v1/admin/catalog/languages` provides permission-protected language
-  list/create/update operations. Languages are retired with `UNSUPPORTED` rather
-  than hard-deleted.
-
-Language codes retain a database format check for two or three lowercase letters.
-The backend additionally validates that submitted codes really belong to ISO
-639-1 or ISO 639-2 (including bibliographic and terminology variants).
+- Language catalog and administration are described in
+  [Language Management API](#language-management-api).
 - `GET /api/v1/pois?offset=0&limit=20` trả
   `{items, total, offset, limit}`; mỗi item có `categories` chứa ID, tên và mã
   của toàn bộ danh mục được gán cho POI.
@@ -390,6 +384,82 @@ rolling period based on session start time; active POIs are counted at present.
 Daily and hourly grouping use Asia/Ho_Chi_Minh, with ISO weekdays 1–7 and
 hours 0–23. Empty heatmap and hourly buckets are zero-filled. POIs with
 historical sessions remain eligible even if currently inactive.
+
+### Language Management API
+
+| Endpoint | Permission | Request and result |
+| --- | --- | --- |
+| `GET /api/v1/catalog/languages` | Public | `200`, lists only `SUPPORTED` languages by ID. |
+| `GET /api/v1/admin/catalog/languages` | `Language Management/read` | `200`, lists all languages by ID. |
+| `POST /api/v1/admin/catalog/languages` | `Language Management/create` | Requires `language_code`, `language_name`, and `language_status`. Returns `201` with the server-generated ID and the saved language. |
+| `PATCH /api/v1/admin/catalog/languages/{language_id}` | `Language Management/update` | Accepts `language_name`, `language_status`, or both. Returns `200` with the saved language. |
+
+List endpoints return arrays without pagination. Admin requests require a
+Bearer access token. Set `language_status` to `UNSUPPORTED` to retire a
+language while keeping its existing data. There is no hard-delete endpoint.
+
+On create, the API trims and lowercases the code, then verifies that it belongs
+to ISO 639-1 or ISO 639-2 (including bibliographic and terminology variants).
+Names must have 1–100 characters after trimming and cannot contain NUL
+(`\u0000`). The valid statuses are `SUPPORTED` and `UNSUPPORTED`.
+
+An existing name or code returns `409`. Invalid fields, including a
+client-supplied `id` on create or a `language_code` on update, return `422`.
+An empty PATCH or a `null` value also returns `422`. Updating an unknown
+language returns `404`.
+
+#### Language write examples
+
+In Bash, supply a valid access token in `TOKEN` and choose an unused ISO code and
+name. Create the language first, then set `LANGUAGE_ID` to the ID from the
+response before running the PATCH requests.
+
+```bash
+LANGUAGES=http://127.0.0.1:8000/api/v1/admin/catalog/languages
+
+curl -fsS "$LANGUAGES" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"language_code":"de","language_name":"Deutsch","language_status":"SUPPORTED"}'
+
+LANGUAGE_ID='lang-xxxxxxxx'
+curl -fsS -X PATCH "$LANGUAGES/$LANGUAGE_ID" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"language_name":"German"}'
+curl -fsS -X PATCH "$LANGUAGES/$LANGUAGE_ID" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"language_status":"UNSUPPORTED"}'
+curl -fsS -X PATCH "$LANGUAGES/$LANGUAGE_ID" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"language_status":"SUPPORTED"}'
+```
+
+#### Run the Language tests
+
+Point `TEST_DATABASE_URL` to an isolated PostgreSQL database with UTC sessions.
+Use the same URL for `DATABASE_URL` when running migrations. Set the required
+app settings from the local setup above. The integration test generates its
+own JWT keys and uses temporary accounts and role grants.
+
+```powershell
+$env:DATABASE_URL = $env:TEST_DATABASE_URL
+python -m alembic upgrade head
+```
+
+The test database needs the standard RBAC actions `read`, `create` and
+`update`. Use the repo seed on the isolated database or insert just these
+actions there before running the tests.
+
+```sql
+INSERT INTO action (id, name) VALUES
+  ('acts-testread', 'read'),
+  ('acts-testcreate', 'create'),
+  ('acts-testupdate', 'update')
+ON CONFLICT (name) DO NOTHING;
+```
+
+```powershell
+python -m pytest -q -rs -p no:cacheprovider tests/test_catalog_api.py tests/test_catalog_language_schemas.py tests/test_catalog_language_service.py tests/test_catalog_language_real_auth_postgres.py
+```
+
+Without `TEST_DATABASE_URL`, pytest reports the PostgreSQL/JWT test as skipped.
+The `-rs` option displays the skip reason.
 
 ## Group 3 — first-build offline package staging
 
