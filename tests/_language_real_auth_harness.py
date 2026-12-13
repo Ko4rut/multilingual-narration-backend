@@ -37,6 +37,7 @@ from fastapi.testclient import TestClient
 
 from app.domains.catalog.models import Language
 from app.domains.catalog.repositories.language import LanguageRepository
+from app.domains.catalog.schemas import LanguageRead
 from app.domains.identity.models.action import ActionModel
 from app.domains.identity.models.management_function import ManagementFunctionModel
 from app.domains.identity.models.manager_user import ManagerUserModel, ManagerUserStatus
@@ -334,6 +335,20 @@ def run() -> None:
             assert public_reenabled.status_code == 200
             assert expected_language in public_reenabled.json()
             print("reenable=200_returns_to_public_list")
+
+            new_name = f"Renamed Language {suffix}"
+            renamed = client.patch(
+                f"/api/v1/admin/catalog/languages/{language_id}",
+                headers=headers,
+                json={"language_name": f" {new_name} "},
+            )
+            assert renamed.status_code == 200
+            renamed_language = {**expected_language, "language_name": new_name}
+            assert renamed.json() == renamed_language
+            with Session(engine) as session:
+                stored = LanguageRead.model_validate(session.get(Language, language_id))
+            assert stored.model_dump(mode="json") == renamed_language
+            print("rename_only=200_preserves_code_and_status")
 
             delete_not_supported = client.delete(
                 f"/api/v1/admin/catalog/languages/{language_id}",
