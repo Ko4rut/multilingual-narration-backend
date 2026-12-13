@@ -31,6 +31,26 @@ class PermissionRepository:
             .order_by(PermissionModel.id))
         )
 
+    def get_grants_by_role_id(self, role_id: str) -> list[tuple[str, str]]:
+        """Trả các cặp tên chức năng/hành động để client dựng giao diện RBAC."""
+
+        statement = (
+            select(ManagementFunctionModel.name, ActionModel.name)
+            .select_from(PermissionModel)
+            .join(
+                RolePermissionModel,
+                RolePermissionModel.permission_id == PermissionModel.id,
+            )
+            .join(
+                ManagementFunctionModel,
+                ManagementFunctionModel.id == PermissionModel.function_id,
+            )
+            .join(ActionModel, ActionModel.id == PermissionModel.action_id)
+            .where(RolePermissionModel.role_id == role_id)
+            .order_by(ManagementFunctionModel.name, ActionModel.name)
+        )
+        return [(function_name, action_name) for function_name, action_name in self.session.execute(statement)]
+
     def role_has_permission(self, role_id: str, *, function_name: str, action_name: str) -> bool:
         # Kiểm tra role có quyền theo cặp chức năng và hành động hay không.
         statement = (

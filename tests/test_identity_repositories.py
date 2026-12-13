@@ -54,6 +54,28 @@ def test_permission_lookup_joins_role_function_and_action():
     }.issubset(set(statement.compile().params.values()))
 
 
+def test_permission_grants_return_named_function_action_pairs():
+    session = MagicMock(spec=Session)
+    session.execute.return_value = [
+        ("Narration Content Management", "read"),
+        ("Narration Content Management", "update"),
+    ]
+    repository = PermissionRepository(session)
+
+    result = repository.get_grants_by_role_id("role-12345678")
+
+    assert result == [
+        ("Narration Content Management", "read"),
+        ("Narration Content Management", "update"),
+    ]
+    statement = session.execute.call_args.args[0]
+    statement_text = str(statement)
+    assert "JOIN role_permission" in statement_text
+    assert "JOIN management_function" in statement_text
+    assert "JOIN action" in statement_text
+    assert "role-12345678" in statement.compile().params.values()
+
+
 def test_revoke_all_active_sessions_updates_loaded_entities_without_commit():
     session = MagicMock(spec=Session)
     sessions = [

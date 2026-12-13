@@ -14,12 +14,16 @@ from app.domains.identity.routers.dependencies import (
     get_access_token_signer,
     get_current_identity,
     require_user_management_read,
+    require_access_control_read,
 )
 from app.domains.identity.routers.identity import (
     create_manager_user,
     get_me,
+    get_my_permissions,
     list_manager_users,
     list_roles,
+    list_actions,
+    list_management_functions,
     login,
     logout,
     refresh_access_token,
@@ -128,6 +132,13 @@ class AuthenticationServiceStub:
             refresh_token="rotated-refresh-token",
         )
 
+    def list_permission_grants(self, user_id: str) -> list[tuple[str, str]]:
+        assert user_id == _manager_user().id
+        return [
+            ("Narration Content Management", "read"),
+            ("Narration Content Management", "update"),
+        ]
+
     def logout(self, token: str) -> None:
         self.logged_out_token = token
 
@@ -172,6 +183,18 @@ class RoleServiceStub:
     def list_roles(self, *, search: str | None = None) -> list[SimpleNamespace]:
         self.search = search
         return [_role()]
+
+    def list_actions(self) -> list[SimpleNamespace]:
+        return [SimpleNamespace(id="acts-read", name="read")]
+
+    def list_management_functions(self) -> list[SimpleNamespace]:
+        return [
+            SimpleNamespace(
+                id="func-users",
+                name="User Management",
+                description="Manage users and roles",
+            )
+        ]
 
 
 def test_login_returns_token_and_sets_secure_httponly_cookie() -> None:
@@ -285,6 +308,24 @@ def test_me_and_bearer_dependency_only_return_public_user() -> None:
     assert "password_hash" not in result.model_dump()
 
 
+def test_current_user_permissions_return_named_grants() -> None:
+    service = AuthenticationServiceStub()
+    identity = SimpleNamespace(manager_user=_manager_user())
+
+    result = get_my_permissions(identity, service)
+
+    assert [grant.model_dump() for grant in result] == [
+        {
+            "function_name": "Narration Content Management",
+            "action_name": "read",
+        },
+        {
+            "function_name": "Narration Content Management",
+            "action_name": "update",
+        },
+    ]
+
+
 def test_missing_bearer_token_is_unauthorized() -> None:
     with pytest.raises(HTTPException) as exc_info:
         get_current_identity(None, AuthenticationServiceStub())
@@ -307,6 +348,7 @@ def test_all_authentication_routes_are_registered() -> None:
     assert "post" in paths["/api/v1/auth/refresh"]
     assert "post" in paths["/api/v1/auth/logout"]
     assert "get" in paths["/api/v1/auth/me"]
+    assert "get" in paths["/api/v1/auth/me/permissions"]
     assert paths["/api/v1/auth/me"]["get"]["security"] == [
         {"HTTPBearer": []}
     ]
@@ -387,6 +429,25 @@ def test_role_list_passes_search_to_service() -> None:
     assert service.search == "content"
 
 
+def test_permission_matrix_catalogs_are_returned_from_service() -> None:
+    service = RoleServiceStub()
+    identity = SimpleNamespace(manager_user=_manager_user())
+
+    actions = list_actions(identity, service)
+    functions = list_management_functions(identity, service)
+
+    assert [action.model_dump() for action in actions] == [
+        {"id": "acts-read", "name": "read"}
+    ]
+    assert [function.model_dump() for function in functions] == [
+        {
+            "id": "func-users",
+            "name": "User Management",
+            "description": "Manage users and roles",
+        }
+    ]
+
+
 def test_user_management_dependency_returns_403_without_permission() -> None:
     service = AuthenticationServiceStub()
     service.has_permission = lambda *args, **kwargs: False
@@ -396,6 +457,21 @@ def test_user_management_dependency_returns_403_without_permission() -> None:
         require_user_management_read(identity, service)
 
     assert exc_info.value.status_code == 403
+
+
+def test_access_control_dependency_uses_separate_function() -> None:
+    service = AuthenticationServiceStub()
+    checked: dict[str, str] = {}
+
+    def has_permission(_user_id: str, **values: str) -> bool:
+        checked.update(values)
+        return True
+
+    service.has_permission = has_permission
+    identity = SimpleNamespace(manager_user=_manager_user())
+
+    assert require_access_control_read(identity, service) is identity
+    assert checked == {"function_name": "Access Control", "action_name": "read"}
 
 
 def test_manager_user_and_role_routes_are_registered() -> None:
@@ -408,6 +484,8 @@ def test_manager_user_and_role_routes_are_registered() -> None:
         "/api/v1/roles/{role_id}": {"get", "patch"},
         "/api/v1/roles/{role_id}/permissions": {"get", "put"},
         "/api/v1/roles/permissions": {"get"},
+        "/api/v1/roles/actions": {"get"},
+        "/api/v1/roles/management-functions": {"get"},
     }
     for path, methods in expected_methods.items():
         assert set(paths[path]) >= methods
