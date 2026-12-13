@@ -203,9 +203,9 @@ def run() -> None:
             barrier = Barrier(2)
             get_conflict = LanguageRepository.get_conflict
 
-            def check_before_insert(repository, **criteria):
+            def check_before_write(repository, **criteria):
                 conflict = get_conflict(repository, **criteria)
-                # Both transactions have queried the same unused code before inserting.
+                # Let both transactions reach the write after checking for a conflict.
                 barrier.wait(timeout=10)
                 assert conflict is None
                 return conflict
@@ -217,7 +217,7 @@ def run() -> None:
                     json={**payload, "language_name": name},
                 )
 
-            with patch.object(LanguageRepository, "get_conflict", check_before_insert):
+            with patch.object(LanguageRepository, "get_conflict", check_before_write):
                 with ThreadPoolExecutor(max_workers=2) as executor:
                     created = list(executor.map(create_with_name, race_names))
 
@@ -349,6 +349,36 @@ def run() -> None:
                 stored = LanguageRead.model_validate(session.get(Language, language_id))
             assert stored.model_dump(mode="json") == renamed_language
             print("rename_only=200_preserves_code_and_status")
+
+            shared_name = f"Concurrent Rename {suffix}"
+            attempts = [(renamed_language, "UNSUPPORTED"), (alternate_language, "SUPPORTED")]
+
+            def rename_to_shared_name(attempt):
+                before, new_status = attempt
+                return client.patch(
+                    f"/api/v1/admin/catalog/languages/{before['id']}",
+                    headers=headers,
+                    json={"language_name": shared_name, "language_status": new_status},
+                )
+
+            with patch.object(LanguageRepository, "get_conflict", check_before_write):
+                with ThreadPoolExecutor(max_workers=2) as executor:
+                    renamed_results = list(executor.map(rename_to_shared_name, attempts))
+
+            assert sorted(response.status_code for response in renamed_results) == [200, 409]
+            with Session(engine) as session:
+                for (before, new_status), response in zip(attempts, renamed_results, strict=True):
+                    expected = before
+                    if response.status_code == 200:
+                        expected = {
+                            **before,
+                            "language_name": shared_name,
+                            "language_status": new_status,
+                        }
+                        assert response.json() == expected
+                    stored = LanguageRead.model_validate(session.get(Language, before["id"]))
+                    assert stored.model_dump(mode="json") == expected
+            print("concurrent_rename=200_and_409_loser_unchanged")
 
             delete_not_supported = client.delete(
                 f"/api/v1/admin/catalog/languages/{language_id}",
