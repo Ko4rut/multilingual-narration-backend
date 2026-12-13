@@ -350,6 +350,17 @@ def run() -> None:
             assert stored.model_dump(mode="json") == renamed_language
             print("rename_only=200_preserves_code_and_status")
 
+            blank_name = client.patch(
+                f"/api/v1/admin/catalog/languages/{language_id}",
+                headers=headers,
+                json={"language_name": "  \t ", "language_status": "UNSUPPORTED"},
+            )
+            assert blank_name.status_code == 422
+            with Session(engine) as session:
+                stored = LanguageRead.model_validate(session.get(Language, language_id))
+            assert stored.model_dump(mode="json") == renamed_language
+            print("blank_rename=422_language_unchanged")
+
             shared_name = f"Concurrent Rename {suffix}"
             attempts = [(renamed_language, "UNSUPPORTED"), (alternate_language, "SUPPORTED")]
 
