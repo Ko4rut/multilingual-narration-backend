@@ -1,7 +1,9 @@
 from contextlib import nullcontext
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from app.domains.catalog.exceptions import (
     LanguageAlreadyExists,
@@ -65,6 +67,23 @@ def test_create_language_rejects_code_or_name_conflict():
             language_name="English",
             language_status=LanguageStatus.SUPPORTED,
         )
+
+
+def test_create_language_propagates_unrelated_integrity_error(monkeypatch):
+    service = build_service(RepositoryStub())
+    original = Exception("check constraint violation")
+    original.diag = SimpleNamespace(constraint_name="ck_language_code_format")
+    error = IntegrityError(None, None, original)
+    monkeypatch.setattr(service.session, "flush", Mock(side_effect=error))
+
+    with pytest.raises(IntegrityError) as raised:
+        service.create_language(
+            language_code="en",
+            language_name="English",
+            language_status=LanguageStatus.SUPPORTED,
+        )
+
+    assert raised.value is error
 
 
 def test_update_missing_language_is_not_found():
