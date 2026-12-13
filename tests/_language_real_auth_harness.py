@@ -275,6 +275,23 @@ def run() -> None:
             )
             print("update=403_then_200")
 
+            reenabled = client.patch(
+                f"/api/v1/admin/catalog/languages/{language_id}",
+                headers=headers,
+                json={"language_status": "SUPPORTED"},
+            )
+            assert reenabled.status_code == 200
+            expected_language = {
+                **update_allowed.json(),
+                "language_status": "SUPPORTED",
+            }
+            assert reenabled.json() == expected_language
+
+            public_reenabled = client.get("/api/v1/catalog/languages")
+            assert public_reenabled.status_code == 200
+            assert expected_language in public_reenabled.json()
+            print("reenable=200_returns_to_public_list")
+
             delete_not_supported = client.delete(
                 f"/api/v1/admin/catalog/languages/{language_id}",
                 headers=headers,
