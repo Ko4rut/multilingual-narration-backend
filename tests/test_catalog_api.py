@@ -212,6 +212,25 @@ def test_admin_language_management_contract(catalog_client_factory):
     assert [check[2] for check in auth.permission_checks] == ["read", "create", "update"]
 
 
+def test_language_patch_openapi_requires_at_least_one_non_null_field(catalog_client_factory):
+    with catalog_client_factory() as client:
+        response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+    openapi = response.json()
+    operation = openapi["paths"]["/api/v1/admin/catalog/languages/{language_id}"]["patch"]
+    request_schema = operation["requestBody"]["content"]["application/json"]["schema"]
+    model_name = request_schema["$ref"].rsplit("/", 1)[-1]
+    schema = openapi["components"]["schemas"][model_name]
+
+    assert schema["minProperties"] == 1
+    assert not schema.get("required")
+    assert set(schema["properties"]) == {"language_name", "language_status"}
+    assert schema["properties"]["language_name"]["type"] == "string"
+    status_ref = schema["properties"]["language_status"]["$ref"].rsplit("/", 1)[-1]
+    assert openapi["components"]["schemas"][status_ref]["type"] == "string"
+
+
 @pytest.mark.parametrize(
     ("method", "body"),
     [

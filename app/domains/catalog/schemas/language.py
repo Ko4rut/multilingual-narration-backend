@@ -3,6 +3,7 @@ from typing import Annotated, Self
 from pydantic import (
     BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator,
 )
+from pydantic.json_schema import SkipJsonSchema
 
 from app.domains.catalog.models.language import LanguageStatus
 from app.domains.catalog.utils import (
@@ -42,10 +43,10 @@ class LanguageCreate(BaseModel):
 
 
 class LanguageUpdate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"minProperties": 1})
 
-    language_name: LanguageName | None = None
-    language_status: LanguageStatus | None = None
+    language_name: LanguageName | SkipJsonSchema[None] = Field(default_factory=lambda: None)
+    language_status: LanguageStatus | SkipJsonSchema[None] = Field(default_factory=lambda: None)
 
     @field_validator("language_name")
     @classmethod
