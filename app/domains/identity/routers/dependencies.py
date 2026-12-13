@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.domains.identity.repositories.manager_user import ManagerUserRepository
+from app.domains.identity.repositories.action import ActionRepository
+from app.domains.identity.repositories.management_function import ManagementFunctionRepository
 from app.domains.identity.repositories.permission import PermissionRepository
 from app.domains.identity.repositories.role import RoleRepository
 from app.domains.identity.repositories.role_permission import RolePermissionRepository
@@ -132,6 +134,8 @@ def get_role_service(session: Annotated[Session, Depends(get_session, use_cache=
         permission_repository=PermissionRepository(session),
         session=session,
         role_permission_repository=RolePermissionRepository(session),
+        action_repository=ActionRepository(session),
+        management_function_repository=ManagementFunctionRepository(session),
     )
 
 
@@ -164,6 +168,17 @@ def require_user_management(action_name: str):
 require_user_management_read = require_user_management("read")
 require_user_management_create = require_user_management("create")
 require_user_management_update = require_user_management("update")
+
+
+def require_access_control(action_name: str):
+    """Tạo dependency RBAC cho quản lý role và ma trận quyền."""
+
+    return require_permission("Access Control", action_name)
+
+
+require_access_control_read = require_access_control("read")
+require_access_control_create = require_access_control("create")
+require_access_control_update = require_access_control("update")
 
 
 def require_listening_analytics(action_name: str):

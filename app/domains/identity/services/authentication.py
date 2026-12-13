@@ -242,6 +242,14 @@ class AuthenticationService:
             action_name=required_text(action_name, "action_name"),
         )
 
+    def list_permission_grants(self, user_id: str) -> list[tuple[str, str]]:
+        """Lấy các quyền hiệu lực của tài khoản để client điều chỉnh giao diện."""
+
+        manager_user = self._require_manager_user(user_id)
+        if manager_user.user_status != ACTIVE_USER_STATUS:
+            raise InactiveManagerUser("Manager user is inactive")
+        return self.permission_repository.get_grants_by_role_id(manager_user.role_id)
+
     def _require_manager_user(self, user_id: str) -> ManagerUserModel:
         manager_user = self.manager_user_repository.get_by_id(user_id)
         if manager_user is None:

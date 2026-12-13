@@ -32,3 +32,10 @@ class LoginResponse(AccessTokenResponse):
     """Access Token và thông tin công khai của tài khoản đã đăng nhập."""
 
     user: ManagerUserRead
+
+
+class PermissionGrantRead(BaseModel):
+    """Quyền hiệu lực của tài khoản hiện tại, biểu diễn bằng tên ổn định."""
+
+    function_name: str
+    action_name: str
