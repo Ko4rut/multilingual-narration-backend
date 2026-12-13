@@ -188,7 +188,11 @@ def test_admin_language_management_contract(catalog_client_factory):
         created = client.post(
             "/api/v1/admin/catalog/languages",
             headers=headers,
-            json={"language_code": " EN ", "language_name": " English ", "language_status": "SUPPORTED"},
+            json={
+                "language_code": "     EN     ",
+                "language_name": " English ",
+                "language_status": "SUPPORTED",
+            },
         )
         updated = client.patch(
             "/api/v1/admin/catalog/languages/lang-12345678",

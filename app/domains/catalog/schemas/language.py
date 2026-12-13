@@ -34,7 +34,7 @@ class LanguageRead(BaseModel):
 class LanguageCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    language_code: str = Field(max_length=10)
+    language_code: str
     language_name: LanguageName
     language_status: LanguageStatus
 
