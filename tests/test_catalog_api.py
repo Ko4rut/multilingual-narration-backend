@@ -291,6 +291,26 @@ def test_language_input_validation_returns_422(catalog_client_factory, method, b
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize("missing_field", ["language_code", "language_name", "language_status"])
+def test_create_language_requires_each_field(catalog_client_factory, missing_field):
+    payload = {
+        "language_code": "de",
+        "language_name": "Deutsch",
+        "language_status": "SUPPORTED",
+    }
+    del payload[missing_field]
+
+    with catalog_client_factory(service=LanguageServiceStub()) as client:
+        response = client.post(
+            "/api/v1/admin/catalog/languages",
+            headers={"Authorization": "Bearer token"},
+            json=payload,
+        )
+
+    assert response.status_code == 422
+    assert [error["loc"] for error in response.json()["detail"]] == [["body", missing_field]]
+
+
 @pytest.mark.parametrize(
     ("method", "error", "expected"),
     [
