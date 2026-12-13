@@ -34,6 +34,10 @@ def manifest_bytes(
             raise ValueError("Inconsistent POI/content/audio references")
         if content.content_version < 1 or audio.audio_size <= 0:
             raise ValueError("Invalid content version or audio size")
+        categories = sorted(candidate.categories, key=lambda item: (item.name, item.id))
+        category_ids = [category.id for category in categories]
+        if len(category_ids) != len(set(category_ids)):
+            raise ValueError("Duplicate POI category in manifest")
         items.append({
             "poi_id": poi.id,
             "poi_name": poi.poi_name,
@@ -45,6 +49,14 @@ def manifest_bytes(
             "content_version": content.content_version,
             "narration_title": content.narration_title,
             "narration_script": content.narration_script,
+            "categories": [
+                {
+                    "category_id": category.id,
+                    "category_name": category.name,
+                    "category_code": category.code,
+                }
+                for category in categories
+            ],
             "audio": {
                 "url": audio.audio_url,
                 "size": audio.audio_size,

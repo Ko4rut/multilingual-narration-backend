@@ -101,6 +101,14 @@ def test_migration_chain_tables_and_columns_match_orm(monkeypatch):
     )
     offline_migration.upgrade()
 
+    remove_audit_log_migration = load_migration("0013_remove_audit_log.py")
+    monkeypatch.setattr(
+        remove_audit_log_migration.op,
+        "drop_table",
+        lambda table_name: migration_columns.pop(table_name),
+    )
+    remove_audit_log_migration.upgrade()
+
     orm_columns = {
         table_name: set(table.columns.keys())
         for table_name, table in Base.metadata.tables.items()

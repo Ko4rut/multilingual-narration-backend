@@ -15,7 +15,9 @@ until product requirements are finalized.
 
 Eligibility: ACTIVE POI, exact-language PUBLISHED narration and verified audio;
 no English fallback for an offline package. Manifest references shared assets;
-there is no per-package ZIP. Worker verifies bytes and SHA-256 before publication.
+there is no per-package ZIP. Each manifest item includes that POI's categories
+so Explore and Map can render the same labels without a network connection.
+Worker verifies bytes and SHA-256 before publication.
 
 First build: BUILDING -> PUBLISHED (or FAILED on an error, with retry).
 Rebuild: previously PUBLISHED release remains available until the new version

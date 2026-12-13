@@ -247,6 +247,15 @@ class PoiContentService:
                 self.session.flush()
                 # Bước 8: Bảo đảm POI ACTIVE vẫn có English narration khả dụng.
                 self._ensure_active_english(poi)
+                # Bước 9: Content mới của POI ACTIVE phải làm mới đúng package
+                # Region + Language. Request dùng cùng transaction nên publish
+                # rollback cũng không để lại build job mồ côi.
+                if poi.poi_status == "ACTIVE":
+                    enqueue_offline_build(
+                        self.session,
+                        region_id=poi.region_id,
+                        language_id=content.language_id,
+                    )
                 result = self._content_responses([content])[0]
         except IntegrityError as exc:
             self._translate_integrity_error(exc)

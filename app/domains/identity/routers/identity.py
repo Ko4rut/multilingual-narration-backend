@@ -27,6 +27,9 @@ from app.domains.identity.routers.dependencies import (
     get_authentication_service,
     get_manager_user_service,
     get_role_service,
+    require_access_control_create,
+    require_access_control_read,
+    require_access_control_update,
     require_user_management_create,
     require_user_management_read,
     require_user_management_update,
@@ -42,7 +45,10 @@ from app.domains.identity.schemas.authentication import (
     AccessTokenResponse,
     LoginRequest,
     LoginResponse,
+    PermissionGrantRead,
 )
+from app.domains.identity.schemas.action import ActionRead
+from app.domains.identity.schemas.management_function import ManagementFunctionRead
 from app.domains.identity.schemas.manager_user import (
     ManagerUserCreate,
     ManagerUserPage,
@@ -74,6 +80,12 @@ UserManagementCreate = Annotated[AuthenticatedIdentity, Depends(
     require_user_management_create)]
 UserManagementUpdate = Annotated[AuthenticatedIdentity, Depends(
     require_user_management_update)]
+AccessControlRead = Annotated[AuthenticatedIdentity, Depends(
+    require_access_control_read)]
+AccessControlCreate = Annotated[AuthenticatedIdentity, Depends(
+    require_access_control_create)]
+AccessControlUpdate = Annotated[AuthenticatedIdentity, Depends(
+    require_access_control_update)]
 
 # ==============================================================================================================
 # Các endpoint thuộc về AuthenticationService.
@@ -184,6 +196,21 @@ def logout(
 def get_me(identity: Annotated[AuthenticatedIdentity, Depends(get_current_identity)]) -> ManagerUserRead:
     return ManagerUserRead.model_validate(identity.manager_user)
 
+
+@auth_router.get("/me/permissions", response_model=list[PermissionGrantRead])
+def get_my_permissions(
+    identity: Annotated[AuthenticatedIdentity, Depends(get_current_identity)],
+    service: Annotated[AuthenticationService, Depends(get_authentication_service)],
+) -> list[PermissionGrantRead]:
+    """Trả quyền của chính tài khoản hiện tại, không yêu cầu quyền quản lý role."""
+
+    return [
+        PermissionGrantRead(function_name=function_name, action_name=action_name)
+        for function_name, action_name in service.list_permission_grants(
+            identity.manager_user.id
+        )
+    ]
+
 # ==============================================================================================================
 # Các endpoint thuộc về ManagerUserService.
 # ==============================================================================================================
@@ -269,7 +296,7 @@ def update_manager_user(
 
 @role_router.get("", response_model=list[RoleRead], tags=["Role"])
 def list_roles(
-    _identity: UserManagementRead,
+    _identity: AccessControlRead,
     service: Annotated[RoleService, Depends(get_role_service)],
     search: Annotated[str | None, Query(min_length=1, max_length=255)] = None,
 ) -> list[RoleRead]:
@@ -285,7 +312,7 @@ def list_roles(
 )
 def create_role(
     payload: RoleCreate,
-    identity: UserManagementCreate,
+    identity: AccessControlCreate,
     service: Annotated[RoleService, Depends(get_role_service)],
 ) -> RoleRead:
     try:
@@ -305,7 +332,7 @@ def create_role(
     "/permissions", response_model=list[PermissionRead], tags=["Permission"],
 )
 def list_permissions(
-    _identity: UserManagementRead,
+    _identity: AccessControlRead,
     service: Annotated[RoleService, Depends(get_role_service)],
 ) -> list[PermissionRead]:
     return [
@@ -313,10 +340,39 @@ def list_permissions(
         for permission in service.list_permissions()
     ]
 
+
+@role_router.get(
+    "/actions", response_model=list[ActionRead], tags=["Permission"],
+)
+def list_actions(
+    _identity: AccessControlRead,
+    service: Annotated[RoleService, Depends(get_role_service)],
+) -> list[ActionRead]:
+    """Trả catalog hành động thực tế để dựng các cột của ma trận quyền."""
+
+    return [ActionRead.model_validate(action) for action in service.list_actions()]
+
+
+@role_router.get(
+    "/management-functions",
+    response_model=list[ManagementFunctionRead],
+    tags=["Permission"],
+)
+def list_management_functions(
+    _identity: AccessControlRead,
+    service: Annotated[RoleService, Depends(get_role_service)],
+) -> list[ManagementFunctionRead]:
+    """Trả catalog chức năng thực tế để dựng các hàng của ma trận quyền."""
+
+    return [
+        ManagementFunctionRead.model_validate(function)
+        for function in service.list_management_functions()
+    ]
+
 @role_router.get("/{role_id}", response_model=RoleRead, tags=["Role"])
 def get_role(
     role_id: Annotated[str, Path(min_length=1, max_length=50)],
-    _identity: UserManagementRead,
+    _identity: AccessControlRead,
     service: Annotated[RoleService, Depends(get_role_service)],
 ) -> RoleRead:
     return RoleRead.model_validate(service.get_role(role_id))
@@ -326,7 +382,7 @@ def get_role(
 def update_role(
     role_id: Annotated[str, Path(min_length=1, max_length=50)],
     payload: RoleUpdate,
-    identity: UserManagementUpdate,
+    identity: AccessControlUpdate,
     service: Annotated[RoleService, Depends(get_role_service)],
 ) -> RoleRead:
     try:
@@ -351,7 +407,7 @@ def update_role(
 )
 def list_role_permissions(
     role_id: Annotated[str, Path(min_length=1, max_length=50)],
-    _identity: UserManagementRead,
+    _identity: AccessControlRead,
     service: Annotated[RoleService, Depends(get_role_service)],
 ) -> list[PermissionRead]:
     return [
@@ -368,7 +424,7 @@ def list_role_permissions(
 def replace_role_permissions(
     role_id: Annotated[str, Path(min_length=1, max_length=50)],
     payload: RolePermissionsUpdate,
-    identity: UserManagementUpdate,
+    identity: AccessControlUpdate,
     service: Annotated[RoleService, Depends(get_role_service)],
 ) -> list[PermissionRead]:
     permissions = service.replace_role_permissions(

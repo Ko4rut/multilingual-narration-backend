@@ -214,7 +214,7 @@ class PointOfInterestService:
                         self.mappings.replace_for_poi(poi.id, category_ids)
                         changed = True
                 if changed:
-                    # Bước 7: Chỉ cập nhật audit metadata khi dữ liệu thực sự đổi.
+                    # Bước 7: Chỉ cập nhật metadata người sửa khi dữ liệu thực sự đổi.
                     poi.last_updated_by = actor_id
                     poi.last_updated_at = datetime.now(timezone.utc)
                 if changed and (old_status == "ACTIVE" or poi.poi_status == "ACTIVE"):

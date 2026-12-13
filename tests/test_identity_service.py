@@ -605,7 +605,7 @@ def test_role_service_raises_domain_error_when_missing():
         service.get_role("role-missing")
 
 
-def test_create_role_assigns_permissions_and_audit_fields():
+def test_create_role_assigns_permissions_and_actor_fields():
     service, session, roles, permissions, role_permissions = build_role_service()
     roles.get_by_name.return_value = None
     permissions.get_by_id.side_effect = [

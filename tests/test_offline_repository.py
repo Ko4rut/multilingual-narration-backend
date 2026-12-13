@@ -15,6 +15,7 @@ from app.domains.offline.models.offline_package import OfflinePackageStatus
 from app.domains.offline.models.offline_package_item import OfflinePackageItem
 from app.domains.offline.repositories import (
     OfflineCandidate, OfflinePackageItemRepository, OfflinePackageRepository,
+    OfflinePoiCategory,
 )
 from app.domains.offline.services.offline import (
     OfflinePackagePreparationError, OfflinePackageService,
@@ -45,7 +46,15 @@ def sample_candidate(*, poi_id="poi-1", content_id="cont-1"):
         audio_size=2048, audio_duration_sec=15,
         audio_mime_type="audio/mpeg", audio_checksum_sha256="b" * 64,
     )
-    return OfflineCandidate(poi=poi, content=content, audio=audio)
+    return OfflineCandidate(
+        poi=poi,
+        content=content,
+        audio=audio,
+        categories=(
+            OfflinePoiCategory(id="cat-history", name="Historical", code="history"),
+            OfflinePoiCategory(id="cat-landmark", name="Landmark", code="landmark"),
+        ),
+    )
 
 
 def test_candidate_query_requires_active_exact_language_published_and_valid_audio():
@@ -67,6 +76,36 @@ def test_candidate_query_requires_active_exact_language_published_and_valid_audi
     assert "content_audio.audio_duration_sec > 0" in sql
     assert "poi_category_mapping" in sql
     assert "ORDER BY point_of_interest.id, poi_content.id" in sql
+
+
+def test_candidate_query_batches_categories_for_each_poi():
+    candidate = sample_candidate()
+    first_result = MagicMock()
+    first_result.all.return_value = [
+        (candidate.poi, candidate.content, candidate.audio),
+    ]
+    session = MagicMock(spec=Session)
+    session.execute.side_effect = [
+        first_result,
+        [
+            ("poi-1", "cat-history", "Historical", "history"),
+            ("poi-1", "cat-landmark", "Landmark", "landmark"),
+        ],
+    ]
+
+    result = OfflinePackageItemRepository(session).select_candidates(
+        region_id="region-1",
+        language_id="lang-vi",
+    )
+
+    assert result[0].categories == (
+        OfflinePoiCategory(id="cat-history", name="Historical", code="history"),
+        OfflinePoiCategory(id="cat-landmark", name="Landmark", code="landmark"),
+    )
+    category_statement = session.execute.call_args_list[1].args[0]
+    category_sql = str(category_statement.compile(dialect=postgresql.dialect()))
+    assert "poi_category_mapping" in category_sql
+    assert "poi_category" in category_sql
 
 
 def test_package_read_filters_out_building_and_missing_manifest():
@@ -123,6 +162,18 @@ def test_manifest_is_deterministic_and_contains_download_metadata():
     assert data["items"][0]["audio"]["sha256"] == "b" * 64
     assert data["items"][0]["audio"]["size"] == 2048
     assert data["items"][0]["image"]["sha256"] == "a" * 64
+    assert data["items"][0]["categories"] == [
+        {
+            "category_id": "cat-history",
+            "category_name": "Historical",
+            "category_code": "history",
+        },
+        {
+            "category_id": "cat-landmark",
+            "category_name": "Landmark",
+            "category_code": "landmark",
+        },
+    ]
     assert len(manifest_sha256(actual)) == 64
 
 

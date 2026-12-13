@@ -10,7 +10,10 @@ from sqlalchemy.orm import Session
 
 from app.domains.catalog.models.language import LanguageStatus
 from app.domains.offline.models.offline_package import OfflinePackageStatus
-from app.domains.offline.repositories.offline_package_item import OfflineCandidate
+from app.domains.offline.repositories.offline_package_item import (
+    OfflineCandidate,
+    OfflinePoiCategory,
+)
 from app.domains.offline.services.offline import (
     OfflinePackagePreparationError, OfflinePackageService,
 )
@@ -82,6 +85,23 @@ def test_coordinates_or_script_change_updates_only_one_poi_without_audio_downloa
     assert changes.updated_poi_ids == ("poi-1",)
     assert changes.added_poi_ids == ()
     assert changes.removed_poi_ids == ()
+    assert changes.assets_to_download == ()
+
+
+def test_category_change_marks_poi_for_manifest_rebuild():
+    before_candidate = sample_candidate()
+    after_candidate = OfflineCandidate(
+        poi=before_candidate.poi,
+        content=before_candidate.content,
+        audio=before_candidate.audio,
+        categories=(
+            OfflinePoiCategory(id="cat-park", name="Park", code="park"),
+        ),
+    )
+
+    changes = diff([before_candidate], [after_candidate])
+
+    assert changes.updated_poi_ids == ("poi-1",)
     assert changes.assets_to_download == ()
 
 

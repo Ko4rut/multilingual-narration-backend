@@ -36,16 +36,6 @@ EXPECTED_COLUMNS = {
         "created_at",
         "revoked_at",
     },
-    "audit_log": {
-        "id",
-        "user_id",
-        "action",
-        "entity_type",
-        "entity_id",
-        "old_values",
-        "new_values",
-        "created_at",
-    },
     "region": {"id", "region_name", "region_code"},
     "language": {
         "id",
@@ -188,7 +178,6 @@ def test_cross_domain_foreign_keys_are_registered():
 def test_identifier_types_match_database_design():
     uuid_columns = {
         ("listening_history", "installation_id"),
-        ("audit_log", "id"),
     }
     varchar_columns = {
         (table.name, column.name)

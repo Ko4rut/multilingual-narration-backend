@@ -2,7 +2,12 @@
 
 from app.domains.offline.repositories.offline_package import OfflinePackageRepository
 from app.domains.offline.repositories.offline_package_item import (
-    OfflineCandidate, OfflinePackageItemRepository,
+    OfflineCandidate, OfflinePackageItemRepository, OfflinePoiCategory,
 )
 
-__all__ = ["OfflinePackageRepository", "OfflinePackageItemRepository", "OfflineCandidate"]
+__all__ = [
+    "OfflinePackageRepository",
+    "OfflinePackageItemRepository",
+    "OfflineCandidate",
+    "OfflinePoiCategory",
+]

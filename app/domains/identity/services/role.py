@@ -10,8 +10,12 @@ from app.domains.identity.exceptions import (
     RoleNotFound,
 )
 from app.domains.identity.models.permission import PermissionModel
+from app.domains.identity.models.action import ActionModel
+from app.domains.identity.models.management_function import ManagementFunctionModel
 from app.domains.identity.models.role import RoleModel
 from app.domains.identity.models.role_permission import RolePermissionModel
+from app.domains.identity.repositories.action import ActionRepository
+from app.domains.identity.repositories.management_function import ManagementFunctionRepository
 from app.domains.identity.repositories.permission import PermissionRepository
 from app.domains.identity.repositories.role import RoleRepository
 from app.domains.identity.repositories.role_permission import RolePermissionRepository
@@ -31,6 +35,8 @@ class RoleService:
         permission_repository: PermissionRepository,
         session: Session | None = None,
         role_permission_repository: RolePermissionRepository | None = None,
+        action_repository: ActionRepository | None = None,
+        management_function_repository: ManagementFunctionRepository | None = None,
         *,
         clock: Callable[[], datetime] = utc_now,
         id_factory: Callable[[str, datetime], str] = generate_dated_identifier,
@@ -39,6 +45,8 @@ class RoleService:
         self.permission_repository = permission_repository
         self.session = session
         self.role_permission_repository = role_permission_repository
+        self.action_repository = action_repository
+        self.management_function_repository = management_function_repository
         self.clock = clock
         self.id_factory = id_factory
 
@@ -72,6 +80,20 @@ class RoleService:
         """Liệt kê permission catalog để giao diện cấu hình role sử dụng."""
 
         return self.permission_repository.get_all()
+
+    def list_actions(self) -> list[ActionModel]:
+        """Liệt kê catalog hành động dùng làm cột của ma trận quyền."""
+
+        if self.action_repository is None:
+            raise RuntimeError("Action repository is not configured")
+        return self.action_repository.get_all()
+
+    def list_management_functions(self) -> list[ManagementFunctionModel]:
+        """Liệt kê catalog chức năng dùng làm hàng của ma trận quyền."""
+
+        if self.management_function_repository is None:
+            raise RuntimeError("Management function repository is not configured")
+        return self.management_function_repository.get_all()
 
     def create_role(
         self,

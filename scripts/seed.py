@@ -36,6 +36,7 @@ from app.models import (
 SEED_TIME = datetime(2026, 9, 1, 8, 0, tzinfo=timezone.utc)
 # Development bootstrap only. Override through SEED_ADMIN_PASSWORD outside local dev.
 DEFAULT_DEV_ADMIN_PASSWORD = "admin123"
+DEFAULT_DEV_EDITOR_PASSWORD = "editor123"
 
 STRING_ID_PREFIXES = {
     Action: "acts",
@@ -136,6 +137,9 @@ def seed_identity(session: Session):
         name: get_or_create(session, Action, {"name": name})
         for name in ("create", "read", "update", "delete", "approve", "publish")
     }
+    access_control_function_is_new = session.scalar(
+        select(ManagementFunction).filter_by(name="Access Control")
+    ) is None
     function_specs = [
         ("POI Management", "Manage points of interest and their metadata."),
         (
@@ -149,6 +153,7 @@ def seed_identity(session: Session):
         ),
         ("Listening Analytics", "Review listening activity and analytics."),
         ("Language Management", "Manage the supported language catalog."),
+        ("Access Control", "Manage roles and their permission assignments."),
     ]
     functions = {
         name: get_or_create(
@@ -185,6 +190,7 @@ def seed_identity(session: Session):
         ],
         "Listening Analytics": ["read"],
         "Language Management": ["read", "create", "update"],
+        "Access Control": ["read", "create", "update"],
     }
     permissions = {}
     for function_name, action_names in permission_matrix.items():
@@ -200,6 +206,16 @@ def seed_identity(session: Session):
 
     if role_is_new:
         for permission in permissions.values():
+            get_or_create(
+                session,
+                RolePermission,
+                {"role_id": role.id, "permission_id": permission.id},
+            )
+    elif access_control_function_is_new:
+        # Existing databases need the newly introduced role-management grants
+        # once. Later seeds must not restore grants revoked by an administrator.
+        for action_name in permission_matrix["Access Control"]:
+            permission = permissions[("Access Control", action_name)]
             get_or_create(
                 session,
                 RolePermission,
@@ -233,7 +249,70 @@ def seed_identity(session: Session):
         role.created_by = admin.id
         role.last_updated_by = admin.id
 
-    return {admin_email: admin}
+    editor_role_name = "Content Editor"
+    editor_role = session.scalar(select(Role).filter_by(name=editor_role_name))
+    editor_role_is_new = editor_role is None
+    if editor_role_is_new:
+        editor_role = get_or_create(
+            session,
+            Role,
+            {"name": editor_role_name},
+            {
+                "description": (
+                    "Create and update POIs and narration content without "
+                    "publishing or access-management privileges."
+                ),
+                "created_by": admin.id,
+                "last_updated_by": admin.id,
+                "created_at": SEED_TIME,
+                "last_updated_at": SEED_TIME,
+            },
+        )
+
+    editor_permission_specs = {
+        "POI Management": ("create", "read", "update"),
+        "Narration Content Management": ("create", "read", "update"),
+        "Listening Analytics": ("read",),
+        "Language Management": ("read",),
+    }
+    if editor_role_is_new:
+        for function_name, action_names in editor_permission_specs.items():
+            for action_name in action_names:
+                permission = permissions[(function_name, action_name)]
+                get_or_create(
+                    session,
+                    RolePermission,
+                    {
+                        "role_id": editor_role.id,
+                        "permission_id": permission.id,
+                    },
+                )
+
+    editor_email = "editor@mnr.com"
+    editor = session.scalar(select(ManagerUser).filter_by(email=editor_email))
+    if editor is None:
+        editor_password_hash = Argon2PasswordHasher().hash_password(
+            os.environ.get(
+                "SEED_CONTENT_EDITOR_PASSWORD",
+                DEFAULT_DEV_EDITOR_PASSWORD,
+            )
+        )
+        editor = get_or_create(
+            session,
+            ManagerUser,
+            {"email": editor_email},
+            {
+                "role_id": editor_role.id,
+                "password_hash": editor_password_hash,
+                "full_name": "Biên tập nội dung",
+                "user_status": "ACTIVE",
+                "created_at": SEED_TIME,
+                "last_updated_at": SEED_TIME,
+                "last_login_at": None,
+            },
+        )
+
+    return {admin_email: admin, editor_email: editor}
 
 
 def reconcile_legacy_language_statuses(session: Session) -> int:
@@ -949,6 +1028,12 @@ def seed_content(session: Session, users, languages, pois):
                 "Chanh Hung Park is a neighborhood green space in the former "
                 "District 8 area. Its trees and open paths provide nearby residents "
                 "with a place for walking, light exercise, and everyday recreation.",
+            ),
+            "vi": (
+                "Khám phá Công viên Chánh Hưng",
+                "Công viên Chánh Hưng là không gian xanh trong khu dân cư thuộc "
+                "khu vực Quận 8 trước đây. Cây xanh và các lối đi thoáng đãng tạo "
+                "điều kiện để người dân đi bộ, tập thể dục nhẹ và vui chơi hằng ngày.",
             ),
         },
     }

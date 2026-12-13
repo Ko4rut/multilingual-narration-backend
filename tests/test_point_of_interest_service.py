@@ -152,7 +152,7 @@ def test_create_poi_sets_inactive_status_actor_and_categories() -> None:
     assert session.flush_count == 2
 
 
-def test_update_poi_changes_fields_and_audit_metadata() -> None:
+def test_update_poi_changes_fields_and_update_metadata() -> None:
     poi = make_poi()
     service, _, _, _, _, image_checksums = build_service(poi)
 

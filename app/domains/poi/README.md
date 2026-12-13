@@ -3,12 +3,13 @@
 Phần này chuẩn bị API cho các nghiệp vụ nội bộ của POI, theo
 [GROUP 2](../../../docs/database-design.md#22-group-2-point-of-interest-and-multilingual-narration-management).
 Phạm vi ghi: `point_of_interest`, `poi_category_mapping`, `poi_content`, `content_audio`.
-Không sửa frontend, Identity, Catalog, Listening, Offline hoặc Audit.
+Không sửa frontend, Identity, Catalog hoặc Listening.
 Dữ liệu tham chiếu ở domain khác chỉ được đọc. Tái sử dụng xác thực/phân quyền
 Identity hiện có, không sửa login hoặc cấu hình tài khoản/token của người khác.
 TTS hiện dùng gTTS và persistent local volume gắn tại `assets/audio/tts` ở thư
 mục gốc backend; các file MP3 sinh lúc chạy không được commit.
-Object storage production, Audit và rebuild Offline vẫn chờ triển khai.
+Object storage production vẫn chờ triển khai. Các thay đổi POI, content và audio
+đã enqueue lại Offline Package sau khi transaction nguồn commit thành công.
 
 ## Cách tổ chức tương tự Identity
 
@@ -315,9 +316,9 @@ URL trong màn hình metadata.
   Backend đã tải và xác minh bytes/checksum khi đăng ký asset.
 - `can_activate` kiểm tra metadata audio đã xác minh lúc đăng ký, nhưng không tải
   lại file từ storage trong mỗi lần kích hoạt.
-- Rebuild Offline Package khi metadata/category thay đổi cần tích hợp với domain
-  Offline. API hiện chưa đánh dấu/tạo job rebuild hay tăng `package_version`.
-- Chưa tự ghi AuditLog. API content/audio được mô tả ở phần bên dưới.
+- Thay đổi POI, category mapping, content đã publish hoặc audio sẽ enqueue scope
+  Region/Language liên quan. Worker tự build package cơ bản và tăng version khi
+  manifest thay đổi; package theo Category chỉ được rebuild nếu đã tồn tại.
 - Web đã gọi API quản trị; CORS và cấu hình triển khai vẫn phụ thuộc môi trường.
 
 Khi viết tiếp, làm từng use case theo thứ tự schema → repository → service →
@@ -367,8 +368,8 @@ nguyên metadata và lịch sử. Lưu REJECTED đưa về DRAFT; có thể gử
 từ REJECTED. Trường duyệt/xuất bản cũ được xóa khi gửi lại. Endpoint review nhận
 `{"decision":"APPROVE"}` hoặc `{"decision":"REJECT"}`; tác giả không được tự
 review content của mình.
-Reject chưa nhận ghi chú vì schema hiện không lưu lý do; việc lưu reviewer/lý do
-từ chối chi tiết chờ thiết kế Audit, không nhận rồi bỏ dữ liệu.
+Reject chưa nhận ghi chú vì schema hiện không có trường lưu lý do; API không nhận
+rồi âm thầm bỏ dữ liệu này.
 
 Publish ưu tiên audio RECORD/TTS hợp lệ đã có. Nếu content chưa có audio hợp lệ,
 backend dùng gTTS tạo MP3 từ tiêu đề và script, lưu file bất biến theo checksum,
@@ -440,11 +441,10 @@ Phần nội bộ POI đã thực hiện; các việc sau còn chờ bên phụ 
 | Điểm tích hợp | Hiện tại |
 | --- | --- |
 | Identity | Dùng dependency/quyền hiện có; không sửa login, tài khoản hay khóa JWT |
-| Catalog | Chỉ đọc; chưa xử lý cascade khi bên Catalog đổi trạng thái |
-| Storage/upload | Đã đọc/xác minh audio từ URL; chưa có endpoint upload hoặc dọn asset |
+| Catalog | POI đọc Region/Category; quản trị Language/Category thuộc Catalog domain, Region hiện chỉ đọc |
+| Storage/upload | Có upload ảnh POI nội bộ; audio đọc/xác minh từ URL, chưa có upload audio hoặc dọn asset |
 | TTS | Đang dùng gTTS đồng bộ; production nên thay bằng provider có SLA/job retry |
-| Offline | Chưa đánh dấu/rebuild package khi dữ liệu đổi, không tăng package_version |
-| Audit | Chưa ghi sự kiện, reviewer/lý do từ chối hoặc lịch sử thao tác |
+| Offline | Đã enqueue và rebuild tự động; package Category mới chưa được tạo theo filter đầu tiên |
 | Frontend | Đã gọi API; form audio cần gửi contract rút gọn URL + source |
 
 Khi nối các phần này, dùng service collaborator rõ ràng và giữ transaction/khóa

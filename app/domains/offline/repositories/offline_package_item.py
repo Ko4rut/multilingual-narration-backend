@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.domains.catalog.models.poi_category import PoiCategory
 from app.domains.offline.models.offline_package_item import OfflinePackageItem
 from app.domains.poi.models.point_of_interest import PointOfInterest
 from app.domains.poi.models.poi_category_mapping import PoiCategoryMapping
@@ -13,10 +14,18 @@ from app.domains.poi.models.content_audio import ContentAudio
 
 
 @dataclass(frozen=True)
+class OfflinePoiCategory:
+    id: str
+    name: str
+    code: str
+
+
+@dataclass(frozen=True)
 class OfflineCandidate:
     poi: PointOfInterest
     content: PoiContent
     audio: ContentAudio
+    categories: tuple[OfflinePoiCategory, ...] = ()
 
 
 class OfflinePackageItemRepository:
@@ -74,9 +83,51 @@ class OfflinePackageItemRepository:
             )
         stmt = stmt.order_by(PointOfInterest.id,
                              PoiContent.id, ContentAudio.id)
+        rows = self.session.execute(stmt).all()
+        if not rows:
+            return []
+
+        poi_ids = [poi.id for poi, _content, _audio in rows]
+        categories_by_poi: dict[str, list[OfflinePoiCategory]] = {
+            poi_id: [] for poi_id in poi_ids
+        }
+        category_statement = (
+            select(
+                PoiCategoryMapping.poi_id,
+                PoiCategory.id,
+                PoiCategory.category_name,
+                PoiCategory.category_code,
+            )
+            .join(
+                PoiCategory,
+                PoiCategory.id == PoiCategoryMapping.poi_category_id,
+            )
+            .where(PoiCategoryMapping.poi_id.in_(poi_ids))
+            .order_by(
+                PoiCategoryMapping.poi_id,
+                PoiCategory.category_name,
+                PoiCategory.id,
+            )
+        )
+        for poi_id, category_id, category_name, category_code in self.session.execute(
+            category_statement
+        ):
+            categories_by_poi[poi_id].append(
+                OfflinePoiCategory(
+                    id=category_id,
+                    name=category_name,
+                    code=category_code,
+                )
+            )
+
         return [
-            OfflineCandidate(poi=poi, content=content, audio=audio)
-            for poi, content, audio in self.session.execute(stmt).all()
+            OfflineCandidate(
+                poi=poi,
+                content=content,
+                audio=audio,
+                categories=tuple(categories_by_poi[poi.id]),
+            )
+            for poi, content, audio in rows
         ]
 
     def add_all(self, items: list[OfflinePackageItem]) -> None:
@@ -132,4 +183,3 @@ class OfflinePackageItemRepository:
                 item.audio_id = candidate.audio.id
                 item.content_version = candidate.content.content_version
                 item.last_updated_at = updated_at
-    

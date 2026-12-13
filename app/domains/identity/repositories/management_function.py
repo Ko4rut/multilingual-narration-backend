@@ -18,5 +18,9 @@ class ManagementFunctionRepository:
         return self.session.scalar(select(ManagementFunctionModel).where(ManagementFunctionModel.name == name))
 
     def get_all(self) -> list[ManagementFunctionModel]:
-        # Lấy toàn bộ chức năng quản lý hiện có.
-        return list(self.session.scalars(select(ManagementFunctionModel)))
+        # Lấy toàn bộ chức năng theo tên để ma trận quyền có thứ tự ổn định.
+        return list(
+            self.session.scalars(
+                select(ManagementFunctionModel).order_by(ManagementFunctionModel.name)
+            )
+        )

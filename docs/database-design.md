@@ -19,7 +19,6 @@
 - Quản lý các tệp audio được thu âm hoặc sinh bằng Text-to-Speech.
 - Quản lý gói nội dung ngoại tuyến cho khách du lịch tải xuống.
 - Ghi nhận lịch sử nghe nhằm phục vụ thống kê và phân tích.
-- Ghi nhận nhật ký thao tác của người dùng quản trị.
 - Hỗ trợ đồng bộ phiên bản giữa dữ liệu trên server và dữ liệu đã lưu trên thiết bị.
 
 # 2. LIST OF TABLES AND DESCRIPTIONS
@@ -83,7 +82,7 @@ khi lưu; database bảo đảm tính duy nhất bằng ràng buộc `UNIQUE`.
 
 API quản trị không hard-delete tài khoản. Thao tác ngừng sử dụng chuyển
 `user_status` sang `INACTIVE` và thu hồi các session đang hoạt động để giữ nguyên
-audit history cùng các khóa ngoại đã tham chiếu tài khoản.
+các quan hệ dữ liệu lịch sử cùng các khóa ngoại đã tham chiếu tài khoản.
 
 ### 2.1.2 User_Sessions (Phiên người dùng)
 
@@ -1186,66 +1185,6 @@ Language là dữ liệu tham chiếu dùng chung và không được hard-delet
 trị. Khi cần ngừng sử dụng một ngôn ngữ, quản trị viên phải chuyển
 `language_status` sang `UNSUPPORTED` để bảo toàn nội dung, package và lịch sử đã
 tham chiếu.
-
-## 2.6 GROUP 6: AUDIT AND TRACEABILITY
-
-Nhóm chịu trách nhiệm ghi nhận các hành động thay đổi dữ liệu do người dùng quản trị thực hiện.
-
-Nhật ký giúp truy vết ai đã thay đổi dữ liệu nào, thời điểm nào và dữ liệu trước/sau thay đổi ra sao.
-
-Các bảng thuộc nhóm:
-
-- `Audit_Log`
-
-### 2.6.1 Audit_Log (Nhật ký hệ thống)
-
-**_[1] Ý nghĩa bảng (Description)_**
-
-Lưu trữ lịch sử các thao tác quan trọng được thực hiện bởi người dùng quản trị lên các entity của hệ thống.
-
-Bảng phục vụ audit, điều tra sự cố, đối soát thay đổi và hỗ trợ khôi phục/nghiên cứu nguyên nhân khi dữ liệu bị chỉnh sửa không mong muốn.
-
-**_[2] Trường dữ liệu (Fields)_**
-
-| Field       | Type       | Nullable | Meaning                                                                                             |
-| ----------- | ---------- | -------- | --------------------------------------------------------------------------------------------------- |
-| id          | UUID PK    | No       | Mã định danh duy nhất của bản ghi nhật ký.                                                          |
-| user_id     | varchar FK | No       | Người dùng thực hiện hành động, liên kết đến bảng **Manager_Users**.                                |
-| action      | varchar    | No       | Hành động được thực hiện, ví dụ: `CREATE`, `UPDATE`, `DELETE`, `PUBLISH`, `APPROVE`.                |
-| entity_type | varchar    | No       | Loại đối tượng hoặc bảng dữ liệu bị tác động, ví dụ: `POI`, `POI_CONTENT`, `CONTENT_AUDIO`, `ROLE`. |
-| entity_id   | varchar    | No       | Mã định danh của bản ghi dữ liệu bị tác động.                                                       |
-| old_values  | json/jsonb | Yes      | Snapshot các giá trị liên quan trước khi thay đổi                                                   |
-| new_values  | json/jsonb | Yes      | Dữ liệu của đối tượng sau khi thay đổi.                                                             |
-| created_at  | timestamp  | No       | Thời điểm hành động được ghi nhận.                                                                  |
-
-**_[3] Ràng buộc (constraint):_**
-
-| Type      | Applicable to                | Description                                                                      |
-| --------- | ---------------------------- | -------------------------------------------------------------------------------- |
-| **PK**    | `id`                         | Khóa chính, định danh duy nhất bản ghi nhật ký.                                  |
-| **FK**    | `user_id`                    | Tham chiếu đến `Manager_Users(id)`.                                              |
-| **CHECK** | `action`                     | Thuộc tập giá trị cho phép (`CREATE`, `UPDATE`, `DELETE`, `PUBLISH`, `APPROVE`). |
-| **CHECK** | `entity_type`                | Thuộc tập giá trị cho phép (`POI`, `POI_CONTENT`, `CONTENT_AUDIO`, `ROLE`, ...). |
-| **INDEX** | (`entity_type`, `entity_id`) | Tăng tốc truy vấn lịch sử của 1 entity.                                          |
-| **INDEX** | (`user_id`, `created_at`)    | Tăng tốc truy vấn theo người dùng + thời gian.                                   |
-| **INDEX** | `created_at`                 | Tăng tốc truy vấn nhật ký theo thời gian.                                        |
-
-**_[4] Quy tắc nghiệp vụ (Business Rules)_**
-
-[4.1] Trường `old_values` và `new_values`
-
-- Với hành động `CREATE`, `old_values` có thể là NULL.
-- Với hành động `DELETE`, `new_values` có thể là NULL.
-
-[4.2] Quy tắc bảo mật
-
-- Không ghi `password`, `refresh_token`, hoặc bất kỳ dữ liệu bí mật nào vào `old_values` / `new_values`.
-- Nếu entity có field nhạy cảm cần phải mask hoặc loại bỏ trước khi ghi log.
-
-[4.3] Quy tắc bất biến (immutability)
-
-- Bản ghi audit không được UPDATE sau khi tạo.
-- Bản ghi audit không được DELETE (trừ khi có quy trình archive riêng).
 
 # 3. DỮ LIỆU LƯU TRÊN THIẾT BỊ NGƯỜI DÙNG
 

@@ -81,6 +81,28 @@ def load_manifest(payload: bytes) -> dict[str, Any]:
             raise InvalidOfflineManifest("Manifest item lacks audio metadata")
         if item.get("image") is not None and not isinstance(item["image"], dict):
             raise InvalidOfflineManifest("Manifest image metadata must be an object")
+        categories = item.get("categories", [])
+        if not isinstance(categories, list):
+            raise InvalidOfflineManifest("Manifest POI categories must be an array")
+        seen_category_ids: set[str] = set()
+        for category in categories:
+            if not isinstance(category, dict):
+                raise InvalidOfflineManifest("Manifest POI category must be an object")
+            category_id = category.get("category_id")
+            category_name = category.get("category_name")
+            category_code = category.get("category_code")
+            if (
+                not isinstance(category_id, str)
+                or not category_id
+                or not isinstance(category_name, str)
+                or not category_name
+                or not isinstance(category_code, str)
+                or not category_code
+            ):
+                raise InvalidOfflineManifest("Invalid POI category in manifest")
+            if category_id in seen_category_ids:
+                raise InvalidOfflineManifest("Duplicate POI category in manifest")
+            seen_category_ids.add(category_id)
         seen_pois.add(poi_id)
         seen_contents.add(content_id)
     return document
