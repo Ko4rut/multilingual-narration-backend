@@ -33,6 +33,15 @@ def test_seed_assigns_listening_analytics_read_only_when_admin_role_is_new(
         assert permissions.role_has_permission(
             role.id, function_name="Listening Analytics", action_name="read"
         )
+        assert permissions.role_has_permission(
+            role.id, function_name="Access Control", action_name="read"
+        )
+        assert permissions.role_has_permission(
+            role.id, function_name="Access Control", action_name="create"
+        )
+        assert permissions.role_has_permission(
+            role.id, function_name="Access Control", action_name="update"
+        )
 
         # Re-seeding must not restore permissions an administrator revoked.
         listening_function = session.scalar(
@@ -58,3 +67,57 @@ def test_seed_assigns_listening_analytics_read_only_when_admin_role_is_new(
         assert not permissions.role_has_permission(
             role.id, function_name="Listening Analytics", action_name="read"
         )
+
+
+def test_seed_creates_limited_content_editor_role_and_account(monkeypatch):
+    monkeypatch.setattr(
+        "scripts.seed.Argon2PasswordHasher",
+        lambda: SimpleNamespace(hash_password=lambda password: f"hash:{password}"),
+    )
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    models = (Action, ManagementFunction, Role, Permission, RolePermission, ManagerUser)
+    Base.metadata.create_all(engine, tables=[model.__table__ for model in models])
+
+    with Session(engine) as session, session.begin():
+        users = seed_identity(session)
+        editor = users["editor@mnr.com"]
+        role = session.scalar(select(Role).where(Role.id == editor.role_id))
+        permissions = PermissionRepository(session)
+
+        assert role is not None
+        assert role.name == "Content Editor"
+        assert editor.password_hash == "hash:editor123"
+        assert permissions.role_has_permission(
+            role.id, function_name="POI Management", action_name="update"
+        )
+        assert permissions.role_has_permission(
+            role.id,
+            function_name="Narration Content Management",
+            action_name="read",
+        )
+        assert permissions.role_has_permission(
+            role.id, function_name="Listening Analytics", action_name="read"
+        )
+        assert permissions.role_has_permission(
+            role.id, function_name="Language Management", action_name="read"
+        )
+        assert not permissions.role_has_permission(
+            role.id,
+            function_name="Narration Content Management",
+            action_name="publish",
+        )
+        assert not permissions.role_has_permission(
+            role.id, function_name="User Management", action_name="read"
+        )
+        assert not permissions.role_has_permission(
+            role.id, function_name="Offline Package Management", action_name="read"
+        )
+        assert not permissions.role_has_permission(
+            role.id, function_name="Access Control", action_name="read"
+        )
+
+        session.flush()
+        seed_identity(session)
+        assert session.scalars(
+            select(ManagerUser).where(ManagerUser.email == "editor@mnr.com")
+        ).all() == [editor]
