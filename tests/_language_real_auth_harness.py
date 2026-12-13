@@ -235,7 +235,7 @@ def run() -> None:
                 "/api/v1/admin/catalog/languages",
                 headers=headers,
                 json={
-                    "language_code": test_language_code,
+                    "language_code": f"  {test_language_code.upper()}  ",
                     "language_name": f"Duplicate Full Stack {suffix}",
                     "language_status": "SUPPORTED",
                 },
