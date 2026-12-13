@@ -224,6 +224,8 @@ def test_admin_language_management_contract(catalog_client_factory):
         ),
         ("patch", {}),
         ("patch", {"language_name": None}),
+        ("patch", {"language_name": "Updated name", "language_status": None}),
+        ("patch", {"language_status": "ACTIVE"}),
         ("patch", {"language_code": "fr"}),
         ("patch", {"language_name": "Updated name", "language_code": "fr"}),
     ],
