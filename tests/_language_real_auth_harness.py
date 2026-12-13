@@ -273,6 +273,9 @@ def run() -> None:
             assert all(
                 row["id"] != language_id for row in public_unsupported.json()
             )
+            admin_unsupported = client.get("/api/v1/admin/catalog/languages", headers=headers)
+            assert admin_unsupported.status_code == 200
+            assert update_allowed.json() in admin_unsupported.json()
             print("update=403_then_200")
 
             reenabled = client.patch(
