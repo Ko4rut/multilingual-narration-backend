@@ -408,6 +408,28 @@ client-supplied `id` on create or a `language_code` on update, return `422`.
 An empty PATCH or a `null` value also returns `422`. Updating an unknown
 language returns `404`.
 
+#### Language write examples
+
+In Bash, supply a valid access token in `TOKEN` and choose an unused ISO code and
+name. Create the language first, then set `LANGUAGE_ID` to the ID from the
+response before running the PATCH requests.
+
+```bash
+LANGUAGES=http://127.0.0.1:8000/api/v1/admin/catalog/languages
+
+curl -fsS "$LANGUAGES" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"language_code":"de","language_name":"Deutsch","language_status":"SUPPORTED"}'
+
+LANGUAGE_ID='lang-xxxxxxxx'
+curl -fsS -X PATCH "$LANGUAGES/$LANGUAGE_ID" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"language_name":"German"}'
+curl -fsS -X PATCH "$LANGUAGES/$LANGUAGE_ID" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"language_status":"UNSUPPORTED"}'
+curl -fsS -X PATCH "$LANGUAGES/$LANGUAGE_ID" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"language_status":"SUPPORTED"}'
+```
+
 ## Group 3 — first-build offline package staging
 
 The new `feature/group3-offline-package-manifest-20261106` branch introduces
