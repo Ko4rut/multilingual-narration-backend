@@ -400,8 +400,8 @@ language while keeping its existing data. There is no hard-delete endpoint.
 
 On create, the API trims and lowercases the code, then verifies that it belongs
 to ISO 639-1 or ISO 639-2 (including bibliographic and terminology variants).
-Names must have 1–100 characters after trimming. The valid statuses are
-`SUPPORTED` and `UNSUPPORTED`.
+Names must have 1–100 characters after trimming and cannot contain NUL
+(`\u0000`). The valid statuses are `SUPPORTED` and `UNSUPPORTED`.
 
 An existing name or code returns `409`. Invalid fields, including a
 client-supplied `id` on create or a `language_code` on update, return `422`.

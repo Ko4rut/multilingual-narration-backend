@@ -219,6 +219,10 @@ def test_admin_language_management_contract(catalog_client_factory):
         ("post", {"language_code": "en", "language_name": " ", "language_status": "SUPPORTED"}),
         (
             "post",
+            {"language_code": "en", "language_name": "Eng\x00lish", "language_status": "SUPPORTED"},
+        ),
+        (
+            "post",
             {
                 "id": "lang-client-id",
                 "language_code": "en",
@@ -228,6 +232,7 @@ def test_admin_language_management_contract(catalog_client_factory):
         ),
         ("patch", {}),
         ("patch", {"language_name": None}),
+        ("patch", {"language_name": "Eng\x00lish"}),
         ("patch", {"language_name": "Updated name", "language_status": None}),
         ("patch", {"language_status": "ACTIVE"}),
         ("patch", {"language_code": "fr"}),
