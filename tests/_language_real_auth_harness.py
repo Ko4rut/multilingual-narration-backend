@@ -61,6 +61,8 @@ def run() -> None:
     permission_ids = {
         action: f"perm-{action[0]}{suffix}" for action in ACTIONS
     }
+    poi_update_permission_id = f"perm-poi-{suffix}"
+    owned_poi_function_id: str | None = None
     email = f"language-{suffix}@test.invalid"
     password = token_urlsafe(24)
     language_id: str | None = None
@@ -156,6 +158,33 @@ def run() -> None:
                         action_id=actions[action_name].id,
                     )
                 )
+
+            poi_function_id = session.scalar(
+                select(ManagementFunctionModel.id).where(
+                    ManagementFunctionModel.name == "POI Management"
+                )
+            )
+            if poi_function_id is None:
+                owned_poi_function_id = poi_function_id = f"func-poi-{suffix}"
+                session.add(
+                    ManagementFunctionModel(
+                        id=poi_function_id,
+                        name="POI Management",
+                        description="Temporary POI function for Language permission isolation",
+                    )
+                )
+                session.flush()
+            session.add(
+                PermissionModel(
+                    id=poi_update_permission_id,
+                    function_id=poi_function_id,
+                    action_id=actions["update"].id,
+                )
+            )
+            session.flush()
+            session.add(
+                RolePermissionModel(role_id=role_id, permission_id=poi_update_permission_id)
+            )
 
         with TestClient(create_app()) as client:
             unauthorized = client.get("/api/v1/admin/catalog/languages")
@@ -289,6 +318,11 @@ def run() -> None:
             assert all(row["id"] != alternate_language_id for row in public_languages.json())
             print("create_unsupported=201_admin_only")
 
+            grants = client.get("/api/v1/auth/me/permissions", headers=headers)
+            assert grants.status_code == 200
+            assert {"function_name": "POI Management", "action_name": "update"} in grants.json()
+            assert {"function_name": "Language Management", "action_name": "update"} not in grants.json()
+
             update_denied = client.patch(
                 f"/api/v1/admin/catalog/languages/{language_id}",
                 headers=headers,
@@ -298,6 +332,7 @@ def run() -> None:
                 },
             )
             assert update_denied.status_code == 403
+            print("poi_update_grant_cannot_update_language=403")
             grant("update")
             update_allowed = client.patch(
                 f"/api/v1/admin/catalog/languages/{language_id}",
@@ -420,7 +455,7 @@ def run() -> None:
             )
             session.execute(
                 delete(PermissionModel).where(
-                    PermissionModel.id.in_(permission_ids.values())
+                    PermissionModel.id.in_((*permission_ids.values(), poi_update_permission_id))
                 )
             )
             session.execute(delete(RoleModel).where(RoleModel.id == role_id))
@@ -428,6 +463,12 @@ def run() -> None:
                 session.execute(
                     delete(ManagementFunctionModel).where(
                         ManagementFunctionModel.id == function_id
+                    )
+                )
+            if owned_poi_function_id is not None:
+                session.execute(
+                    delete(ManagementFunctionModel).where(
+                        ManagementFunctionModel.id == owned_poi_function_id
                     )
                 )
         with Session(engine) as session:
@@ -439,8 +480,10 @@ def run() -> None:
                 assert session.get(ManagementFunctionModel, function_id) is not None
             assert all(
                 session.get(PermissionModel, permission_id) is None
-                for permission_id in permission_ids.values()
+                for permission_id in (*permission_ids.values(), poi_update_permission_id)
             )
+            if owned_poi_function_id is not None:
+                assert session.get(ManagementFunctionModel, owned_poi_function_id) is None
             assert all(session.get(Language, value) is None for value in language_ids)
         print("cleanup=ok")
         engine.dispose()
