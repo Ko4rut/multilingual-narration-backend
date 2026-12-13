@@ -426,6 +426,23 @@ def run() -> None:
                     assert stored.model_dump(mode="json") == expected
             print("concurrent_rename=200_and_409_loser_unchanged")
 
+            for row in (renamed_language, alternate_language):
+                enabled = client.patch(
+                    f"/api/v1/admin/catalog/languages/{row['id']}",
+                    headers=headers,
+                    json={"language_status": "SUPPORTED"},
+                )
+                assert enabled.status_code == 200
+
+            public_list = client.get("/api/v1/catalog/languages")
+            admin_list = client.get("/api/v1/admin/catalog/languages", headers=headers)
+            for response in (public_list, admin_list):
+                assert response.status_code == 200
+                ids = [row["id"] for row in response.json()]
+                assert {language_id, alternate_language_id}.issubset(ids)
+                assert ids == sorted(ids)
+            print("list_languages=multiple_rows_ordered_by_id")
+
             delete_not_supported = client.delete(
                 f"/api/v1/admin/catalog/languages/{language_id}",
                 headers=headers,
