@@ -35,6 +35,11 @@ require_language_read = require_permission("Language Management", "read")
 require_language_create = require_permission("Language Management", "create")
 require_language_update = require_permission("Language Management", "update")
 
+LANGUAGE_AUTH_RESPONSES = {
+    status.HTTP_401_UNAUTHORIZED: {"description": "Missing or invalid bearer token."},
+    status.HTTP_403_FORBIDDEN: {"description": "Missing the required Language Management permission."},
+}
+
 # Categories classify POIs, so reuse the existing POI Management RBAC actions.
 require_category_read = require_permission("POI Management", "read")
 require_category_create = require_permission("POI Management", "create")
@@ -103,6 +108,7 @@ def list_supported_languages(
     description="Returns all languages, including UNSUPPORTED entries, ordered by ID.",
     tags=["Language"],
     dependencies=[Depends(require_language_read)],
+    responses=LANGUAGE_AUTH_RESPONSES,
 )
 def list_languages(service: Annotated[CatalogService, Depends(get_catalog_service)]):
     return service.list_languages()
@@ -115,6 +121,10 @@ def list_languages(service: Annotated[CatalogService, Depends(get_catalog_servic
     summary="Create a language",
     tags=["Language"],
     dependencies=[Depends(require_language_create)],
+    responses={
+        **LANGUAGE_AUTH_RESPONSES,
+        status.HTTP_409_CONFLICT: {"description": "Language code or name already exists."},
+    },
 )
 def create_language(
     payload: LanguageCreate,
@@ -133,6 +143,11 @@ def create_language(
     description="Updates the language name, status, or both. The ISO code cannot be changed.",
     tags=["Language"],
     dependencies=[Depends(require_language_update)],
+    responses={
+        **LANGUAGE_AUTH_RESPONSES,
+        status.HTTP_404_NOT_FOUND: {"description": "Language not found."},
+        status.HTTP_409_CONFLICT: {"description": "Language name already exists."},
+    },
 )
 def update_language(
     language_id: str,

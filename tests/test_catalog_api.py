@@ -235,6 +235,24 @@ def test_admin_language_management_contract(catalog_client_factory):
     assert [check[2] for check in auth.permission_checks] == ["read", "create", "update"]
 
 
+@pytest.mark.parametrize(
+    ("method", "suffix", "expected"),
+    [
+        ("get", "", {"401", "403"}),
+        ("post", "", {"401", "403", "409"}),
+        ("patch", "/{language_id}", {"401", "403", "404", "409"}),
+    ],
+)
+def test_admin_language_openapi_documents_errors(catalog_client_factory, method, suffix, expected):
+    with catalog_client_factory() as client:
+        response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+    path = f"/api/v1/admin/catalog/languages{suffix}"
+    responses = response.json()["paths"][path][method]["responses"]
+    assert responses.keys() & {"401", "403", "404", "409"} == expected
+
+
 def test_language_patch_openapi_requires_at_least_one_non_null_field(catalog_client_factory):
     with catalog_client_factory() as client:
         response = client.get("/openapi.json")
