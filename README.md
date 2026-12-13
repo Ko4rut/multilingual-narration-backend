@@ -430,6 +430,37 @@ curl -fsS -X PATCH "$LANGUAGES/$LANGUAGE_ID" -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"language_status":"SUPPORTED"}'
 ```
 
+#### Run the Language tests
+
+Point `TEST_DATABASE_URL` to an isolated PostgreSQL database with UTC sessions.
+Use the same URL for `DATABASE_URL` when running migrations. Set the required
+app settings from the local setup above. The integration test generates its
+own JWT keys and uses temporary accounts and role grants.
+
+```powershell
+$env:DATABASE_URL = $env:TEST_DATABASE_URL
+python -m alembic upgrade head
+```
+
+The test database needs the standard RBAC actions `read`, `create` and
+`update`. Use the repo seed on the isolated database or insert just these
+actions there before running the tests.
+
+```sql
+INSERT INTO action (id, name) VALUES
+  ('acts-testread', 'read'),
+  ('acts-testcreate', 'create'),
+  ('acts-testupdate', 'update')
+ON CONFLICT (name) DO NOTHING;
+```
+
+```powershell
+python -m pytest -q -rs -p no:cacheprovider tests/test_catalog_api.py tests/test_catalog_language_schemas.py tests/test_catalog_language_service.py tests/test_catalog_language_real_auth_postgres.py
+```
+
+Without `TEST_DATABASE_URL`, pytest reports the PostgreSQL/JWT test as skipped.
+The `-rs` option displays the skip reason.
+
 ## Group 3 — first-build offline package staging
 
 The new `feature/group3-offline-package-manifest-20261106` branch introduces
