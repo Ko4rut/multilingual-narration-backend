@@ -97,7 +97,7 @@ def test_list_categories_is_public_and_returns_declared_fields_in_order(
     ]
 
 
-@pytest.mark.parametrize("path", ["regions", "categories"])
+@pytest.mark.parametrize("path", ["regions", "categories", "languages"])
 def test_catalog_list_returns_empty_array(catalog_client_factory, path):
     with catalog_client_factory() as client:
         response = client.get(f"/api/v1/catalog/{path}")
@@ -136,6 +136,16 @@ def test_public_languages_returns_only_supported_without_token(catalog_client_fa
             "language_status": "SUPPORTED",
         }
     ]
+
+
+def test_admin_language_list_returns_empty_array(catalog_client_factory):
+    with catalog_client_factory() as client:
+        response = client.get(
+            "/api/v1/admin/catalog/languages", headers={"Authorization": "Bearer token"}
+        )
+
+    assert response.status_code == 200
+    assert response.json() == []
 
 
 def test_admin_languages_requires_authentication(catalog_client_factory):
