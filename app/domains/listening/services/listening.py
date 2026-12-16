@@ -48,6 +48,8 @@ class ListeningService:
         event_payload: ListeningEventCreate | None = None
         try:
             with self.session.begin():
+                # Luồng QR 09 — Tra lại POI đang ACTIVE bằng mã QR khi nhận lượt nghe.
+                # Lúc này trạng thái POI có thể đã thay đổi từ lần quét trước đó.
                 poi = self.repository.get_active_poi_by_qr_code(payload.qr_code)
                 if poi is None:
                     raise ListeningReferenceNotFound("Active POI for QR code not found")
@@ -65,6 +67,7 @@ class ListeningService:
                 raise
             result = self._handle_integrity_error(event_payload, exc)
 
+        # Chỉ xác nhận với Mobile sau khi giao dịch lưu lượt nghe đã commit.
         return QrScanAck(
             id=payload.id,
             result=result,
