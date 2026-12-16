@@ -84,12 +84,14 @@ class ListeningService:
     def _save_in_current_transaction(
         self, payload: ListeningEventCreate
     ) -> ListeningSaveResult:
+        # Luồng QR 10 — Chống trùng theo ID sự kiện. Cùng một mã QR có thể có nhiều lượt nghe.
         event = self.repository.get_by_id(payload.id, for_update=True)
         if event is not None:
             result = self._reconcile(event, payload)
             self.session.flush()
             return result
 
+        # Với ID mới do Mobile gửi, kiểm tra bài thuyết minh thuộc đúng POI trước khi lưu.
         self._require_valid_references(payload)
         event = ListeningHistory(
             id=payload.id,
@@ -112,6 +114,7 @@ class ListeningService:
         exc: IntegrityError,
     ) -> ListeningSaveResult:
         constraint = self._constraint_name(exc)
+        # Nếu hai yêu cầu cùng tạo một ID, đọc lại bản ghi đã lưu để đối chiếu.
         if constraint == "listening_history_pkey":
             return self._reconcile_after_insert_race(payload)
         if constraint == "listening_history_poi_id_fkey":
@@ -147,6 +150,7 @@ class ListeningService:
         event: ListeningHistory,
         payload: ListeningEventCreate,
     ) -> ListeningSaveResult:
+        # Luồng QR 10 — Cùng ID nhưng khác dữ liệu nhận diện sẽ bị từ chối (409).
         immutable_values = (
             (event.installation_id, payload.installation_id),
             (event.poi_id, payload.poi_id),
@@ -159,6 +163,8 @@ class ListeningService:
                 "Listening event ID already exists with different identifying data"
             )
 
+        # Gửi lại cùng dữ liệu bắt đầu từ /qr-scans trả UNCHANGED. Chỉ /events
+        # có thể bổ sung thời lượng hoặc thời điểm hoàn tất để trả UPDATED.
         changed = False
         if payload.duration_sec is not None and (
             event.duration_sec is None or payload.duration_sec > event.duration_sec
