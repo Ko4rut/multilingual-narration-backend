@@ -269,15 +269,16 @@ class PoiContentService:
 
     def resolve_qr(self, qr_code: str, language_code: str) -> QrNarrationRead:
         """Xác thực QR rồi trả POI ACTIVE cùng narration sẵn sàng phát."""
-        # Bước 1: Chỉ chấp nhận deep-link QR do hệ thống phát hành.
+        # Luồng QR 04 — Tách ID từ mã mnr://pois/... rồi tìm POI đang ACTIVE.
         poi_id = parse_poi_qr_payload(qr_code)
         if poi_id is None:
             raise InvalidPoiQrCode("Invalid POI QR code")
-        # Bước 2: Server online là nguồn quyết định POI còn ACTIVE hay không.
+        # Mã sai định dạng trả 422. POI không tồn tại hoặc ngừng hoạt động trả 404.
         poi = self.pois.get_by_id(poi_id, active_only=True)
         if poi is None:
             raise PoiNotFound("POI not found")
-        # Bước 3: Chọn narration theo ngôn ngữ yêu cầu và fallback tiếng Anh.
+        # Ưu tiên ngôn ngữ yêu cầu rồi đến tiếng Anh. Mobile có thể thử gói offline
+        # khi cả hai đều thiếu bài PUBLISHED có thông tin audio hợp lệ.
         narration = self._get_published_narration(poi_id, language_code)
         return QrNarrationRead(
             poi=PoiRead.model_validate(poi),
